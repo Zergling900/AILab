@@ -21,6 +21,7 @@ import Chat from './Chat'
 import Dialog from './Dialog'
 import './style.css'
 
+const ImportDialog = lazy(() => import('./ImportDialog'))
 const Drawer = lazy(() => import('./Drawer'))
 const Special = lazy(() => import('./Special'))
 function App() {
@@ -127,7 +128,8 @@ function App() {
         if (event === 'sync') refresh()
       }),
       listen<string>('engine-down', (e) => setError(e.payload)),
-      listen('new-topic', () => modal({ type: 'new' })),
+      listen('new-topic', () => modal((current) => current ?? { type: 'new' })),
+      listen('import-topic', () => modal((current) => current ?? { type: 'import' })),
       listen('quit-request', () => modal({ type: 'quit', yes: () => void quit() })),
     ]
     void sync().catch((e) => setError(getError(e)))
@@ -312,7 +314,13 @@ function App() {
             </Suspense>
           </aside>
         )}
-        {dialog && <Dialog value={dialog} key={dialog.type + (dialog.key || '')} />}
+        {dialog?.type === 'import' ? (
+          <Suspense fallback={null}>
+            <ImportDialog />
+          </Suspense>
+        ) : (
+          dialog && <Dialog value={dialog} key={dialog.type + (dialog.key || '')} />
+        )}
         {notice && (
           <div className="toast" role="status" onClick={() => say('')}>
             {notice}

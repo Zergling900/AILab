@@ -1,25 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { GitBranch, GitMerge, FolderOpen, X } from 'lucide-react'
-import {
-  category,
-  stages,
-  choose,
-  getError,
-  type FullAction,
-  type Modal,
-  size,
-  useLab,
-  quit,
-  type Topic,
-} from './api'
+import { GitBranch, GitMerge, X } from 'lucide-react'
+import { category, stages, getError, type FullAction, type Modal, useLab, quit, type Topic } from './api'
 import { IconButton, Loading } from './bits'
 import { diffLines } from 'diff'
 
-type Legacy = {
-  fingerprint: string
-  topics: { title: string; records: number; members: string[]; bytes: number; existing: string | null }[]
-  id: string
-}
 function ChangeView({ item }: { item: FullAction }) {
   const a = item.action
   const actionName: Record<string, string> = {
@@ -59,7 +43,7 @@ function ChangeView({ item }: { item: FullAction }) {
     </section>
   )
 }
-export default function Dialog({ value: v }: { value: Modal }) {
+export default function Dialog({ value: v }: { value: Exclude<Modal, { type: 'import' }> }) {
   const { b, t, tid, call, modal, change, go, toast, open } = useLab()
   const [name, setName] = useState(v.type === 'edit' && (!v.target || v.target === tid) ? t.title : '')
   const [body, setBody] = useState(
@@ -69,8 +53,6 @@ export default function Dialog({ value: v }: { value: Modal }) {
   const [sources, setRefs] = useState((v.card?.sources || v.ids || []).map((n) => '#' + n).join(' '))
   const [action, setAction] = useState<FullAction>()
   const [target, targetId] = useState(v.target || b.topics.find((n) => n.id !== v.source)?.id || '')
-  const [path, setPath] = useState('')
-  const [preview, result] = useState<Legacy>()
   const [error, warn] = useState('')
   const [busy, lock] = useState(false)
   const dlg = useRef<HTMLDialogElement>(null)
@@ -80,7 +62,6 @@ export default function Dialog({ value: v }: { value: Modal }) {
     edit: '课题设置',
     split: '拆分到子课题',
     link: '调整课题关系',
-    import: '导入 AILab2 课题',
     review: '审阅修改',
     card: v.card ? '修订研究记录' : '加入课题现状',
     detail: '查看资料',
@@ -115,21 +96,6 @@ export default function Dialog({ value: v }: { value: Modal }) {
       v.cancel?.()
     }
   }
-  async function pick() {
-    try {
-      const dir = await choose(true)
-      if (!dir || typeof dir !== 'string') return
-      setPath(dir)
-      lock(true)
-      warn('')
-      result(undefined)
-      result(await call<Legacy>('legacy.preview', { path: dir }))
-    } catch (e) {
-      warn(getError(e))
-    } finally {
-      lock(false)
-    }
-  }
   async function save(mode = '') {
     if (busy) return
     lock(true)
@@ -149,11 +115,6 @@ export default function Dialog({ value: v }: { value: Modal }) {
         await change('link', { topic: source, parent: target, relation: mode })
         if (mode === 'merge') go(target)
         toast(mode === 'merge' ? '已合并。随时可分离，原文件和记录保留。' : '已设为子课题。')
-      } else if (v.type === 'import') {
-        if (!preview) return
-        const r = await change<Legacy>('legacy.import', { path, fingerprint: preview.fingerprint })
-        go(r.id)
-        toast('已保留旧编号和原文。旧目录未改动。')
       } else if (v.type === 'card') {
         if (sources.trim() && !/^[#\s,，0-9]+$/.test(sources))
           throw new Error('请填写记录编号，例如 #14 #28')
@@ -180,7 +141,6 @@ export default function Dialog({ value: v }: { value: Modal }) {
     !busy &&
     (!(v.type === 'new' || v.type === 'split' || v.type === 'edit') || name.trim()) &&
     (v.type !== 'card' || body.trim()) &&
-    (v.type !== 'import' || (preview && !preview.topics.some((x) => x.existing))) &&
     (v.type !== 'review' || (action && !action.conflict))
   return (
     <dialog
@@ -308,31 +268,6 @@ export default function Dialog({ value: v }: { value: Modal }) {
               <small>证据和决定必须关联原文。相关条目可在后续讨论中作为资料使用。</small>
             </>
           )}
-          {v.type === 'import' && (
-            <>
-              <p>选择含有 .ailab2 文件夹的课题根目录。预览和导入均只读旧目录，不调用 AI。</p>
-              <button type="button" className="option" onClick={() => void pick()} disabled={busy}>
-                <FolderOpen />
-                <span>{path || '选择旧课题目录'}</span>
-              </button>
-              {preview && (
-                <div className="stack">
-                  {preview.topics.map((x, i) => (
-                    <div key={i}>
-                      <b>{x.title}</b>
-                      <small>
-                        {x.existing ? '已导入 · 不可重复导入' : x.records + ' 条记录 · ' + size(x.bytes)}
-                      </small>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <small>
-                带入主课题及 Sub
-                下的原文、旧编号、发言人和任务进度。文件、密钥、模型会话和旧指令留在原处。
-              </small>
-            </>
-          )}
           {v.type === 'review' && (action ? <ChangeView item={action} /> : !error && <Loading />)}
           {v.type === 'quit' && (
             <p>尚有模型或终端在工作。退出将停止当前进程。想继续运行时，请只关闭窗口。</p>
@@ -366,7 +301,6 @@ export default function Dialog({ value: v }: { value: Modal }) {
                   new: '创建',
                   edit: '保存',
                   split: '创建子课题',
-                  import: '导入副本',
                   card: '保存',
                   review: '接受修改',
                   quit: '停止并退出',

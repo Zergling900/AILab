@@ -51,7 +51,7 @@ def parts(base):
         yield p, cfg, hashlib.sha256(key.encode()).hexdigest(), title[:96], raw
 
 
-def scan(store, path, commit=False, fingerprint=""):
+def scan(store, path, commit=False, fingerprint="", root_title=None):
     base = Path(path)
     out = []
     digest = hashlib.sha256()
@@ -62,7 +62,7 @@ def scan(store, path, commit=False, fingerprint=""):
         if prev and commit:
             raise ValueError(f"课题「{title}」已导入，不重复写入。")
         if commit:
-            tid = store.new(title, parent, legacy=key)
+            tid = store.new(root_title if root_title and not parent else title, parent, legacy=key)
             if not parent:
                 parent = tid
         people = {
@@ -157,6 +157,6 @@ def scan(store, path, commit=False, fingerprint=""):
     return {"topics": out, "fingerprint": value, "id": parent}
 
 
-def import_legacy(store, path, fingerprint):
+def import_legacy(store, path, fingerprint, root_title=None):
     with store.tx():
-        return scan(store, path, True, fingerprint)
+        return scan(store, path, True, fingerprint, root_title)

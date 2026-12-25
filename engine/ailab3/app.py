@@ -5,7 +5,7 @@ import subprocess
 from urllib.parse import urlsplit
 import sys
 import threading
-from . import knowledge, legacy, plugins, providers, scope, work
+from . import intake, knowledge, legacy, plugins, providers, scope, work
 from .store import Store
 from .terminal import Terms
 from .chat import Chat
@@ -21,6 +21,7 @@ class App:
         self.terms = Terms(publish)
         self.profiles = providers.providers()
         self.legacy_lock = threading.Lock()
+        self.intake = intake.Intake(self.db)
 
     def close(self):
         self.terms.close()
@@ -52,6 +53,12 @@ class App:
             return self.quota.refresh()
         if method == "create":
             return d.new(p["title"], p.get("parent"), p.get("focus", ""))
+        if method == "import.preview":
+            return self.intake.preview(p)
+        if method == "import.commit":
+            return self.intake.commit(p["token"], p["title"])
+        if method == "import.cancel":
+            return self.intake.discard(p["token"])
         if method == "legacy.preview":
             return legacy.scan(d, p["path"])
         if method == "legacy.import":

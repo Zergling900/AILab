@@ -96,6 +96,15 @@ export interface Message {
     task?: string
     chars?: number
     legacy?: boolean
+    imported?: {
+      name: string
+      format: string
+      location: string
+      index: number
+      url: string
+      title?: string
+      originalTime: boolean
+    }
   }
 }
 export interface Approval {
@@ -187,19 +196,12 @@ export type Panel =
   | 'knowledge'
   | 'review'
   | 'search'
-export type Modal = {
-  type:
-    | 'new'
-    | 'edit'
-    | 'import'
-    | 'review'
-    | 'split'
-    | 'link'
-    | 'card'
-    | 'detail'
-    | 'quit'
-    | 'pay'
-    | 'confirm'
+export type Modal = (
+  | { type: 'import' }
+  | {
+      type: 'new' | 'edit' | 'review' | 'split' | 'link' | 'card' | 'detail' | 'quit' | 'pay' | 'confirm'
+    }
+) & {
   target?: string
   source?: string
   ids?: number[]

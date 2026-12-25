@@ -43,6 +43,7 @@ fn request_quit(app: &AppHandle) {
 fn menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let quit = MenuItem::with_id(handle, "app-quit", "退出 AILab3", true, Some("CmdOrCtrl+Q"))?;
     let new = MenuItem::with_id(handle, "app-new", "新建课题…", true, Some("CmdOrCtrl+N"))?;
+    let import = MenuItem::with_id(handle, "app-import", "导入课题…", true, Some("CmdOrCtrl+O"))?;
     Menu::with_items(
         handle,
         &[
@@ -65,7 +66,11 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                 handle,
                 "课题",
                 true,
-                &[&new, &Native::close_window(handle, Some("关闭窗口"))?],
+                &[
+                    &new,
+                    &import,
+                    &Native::close_window(handle, Some("关闭窗口"))?,
+                ],
             )?,
             &Submenu::with_items(
                 handle,
@@ -103,6 +108,10 @@ fn main() {
         .menu(menu)
         .on_menu_event(|app, ev| match ev.id.as_ref() {
             "app-quit" => request_quit(app),
+            "app-import" => {
+                show(app);
+                let _ = app.emit("import-topic", ());
+            }
             "app-new" => {
                 show(app);
                 let _ = app.emit("new-topic", ());

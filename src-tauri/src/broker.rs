@@ -170,11 +170,13 @@ impl Broker {
             Err("研究引擎已关闭。".into())
         } else {
             match tokio::time::timeout(
-                Duration::from_secs(if method.starts_with("legacy.") {
-                    900
-                } else {
-                    100
-                }),
+                Duration::from_secs(
+                    if method.starts_with("legacy.") || method.starts_with("import.") {
+                        900
+                    } else {
+                        100
+                    },
+                ),
                 rx,
             )
             .await

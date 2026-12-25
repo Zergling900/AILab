@@ -1,13 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  ChevronRight,
-  FolderOpen,
-  RefreshCw,
-  Plus,
-  RotateCcw,
-  HardDriveDownload,
-  Gauge,
-} from 'lucide-react'
+import { ChevronRight, FolderOpen, RefreshCw, Plus, RotateCcw, Import, Gauge } from 'lucide-react'
 import { fmtTime, fmtDate, type Member, type Provider, number, useLab } from './api'
 import { Badge, Blank, IconButton, Toggle } from './bits'
 
@@ -422,8 +414,8 @@ export function General() {
       </button>
       <div className="subhead">本地数据</div>
       <button className="list-btn" onClick={() => modal({ type: 'import' })}>
-        <HardDriveDownload size={16} />
-        导入 AILab2 课题
+        <Import size={16} />
+        导入课题
       </button>
       <button className="list-btn" onClick={() => void call('reveal.home').catch(fail)}>
         <FolderOpen size={16} />
@@ -431,7 +423,7 @@ export function General() {
       </button>
       <small className="note path">{b.dataDir}</small>
       <small>关闭窗口后讨论和终端继续。用 ⌘Q 退出。迁移前请退出并复制整个数据目录。</small>
-      <div className="subhead">AILab3 · 0.1.0</div>
+      <div className="subhead">AILab3 · 0.2.0</div>
     </>
   )
 }

@@ -44,6 +44,14 @@ function MessageView({
   const { t, go, call, modal, change, fail, toast } = useLab()
   const [details, more] = useState(false)
   const [full, expand] = useState('')
+  const imported = r.meta.imported
+  const asMarkdown =
+    r.kind === 'answer' ||
+    (r.kind === 'archive' &&
+      (!imported ||
+        /\.(md|markdown)$/i.test(imported.name) ||
+        (imported.format === '对话' && !imported.url) ||
+        imported.name === '粘贴的资料'))
   const stat = r.meta.stats
   const trace = r.meta.trace
   const approvals = t.approvals.filter((a) => a.mid === r.id)
@@ -92,6 +100,24 @@ function MessageView({
               {r.topic_title}
             </button>
           )}
+          {imported &&
+            (imported.format === '链接' ? (
+              <button
+                className="tag intake-origin"
+                title={imported.url}
+                onClick={() => void call('web.open', { url: imported.url }).catch(fail)}
+              >
+                打开来源 ↗
+              </button>
+            ) : (
+              <button
+                className="tag intake-origin"
+                title={'查看来源 · ' + imported.name}
+                onClick={() => more(!details)}
+              >
+                导入 · {imported.location || imported.format}
+              </button>
+            ))}
           {r.origin != null && <small>原 [{String(r.origin).padStart(3, '0')}]</small>}
           <button className="number-label" title="查看出处和用量" onClick={() => more(!details)}>
             #{r.id}
@@ -128,7 +154,28 @@ function MessageView({
         </div>
         {details && (
           <div className="metadata">
-            {fmtDate(r.ts)} {fmtTime(r.ts)} · {r.meta.model || r.kind}
+            {imported && (
+              <div>
+                来源 · {imported.name}
+                {imported.title && ' · ' + imported.title} ·{' '}
+                {imported.location || '第 ' + imported.index + ' 条'}
+                {imported.url && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <button
+                      className="text-link"
+                      title={imported.url}
+                      onClick={() => void call('web.open', { url: imported.url }).catch(fail)}
+                    >
+                      打开来源 ↗
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            {imported && (imported.originalTime ? '原时间 · ' : '导入时间 · ')}
+            {fmtDate(r.ts)} {fmtTime(r.ts)} · {r.meta.model || imported?.format || r.kind}
             {r.meta.effort && ' / ' + r.meta.effort}
             {stat && (
               <>
@@ -187,7 +234,7 @@ function MessageView({
             {path}
           </small>
         ))}
-        {r.kind === 'answer' || r.kind === 'archive' ? (
+        {asMarkdown ? (
           <Suspense fallback={<div className="plain">{full || r.body}</div>}>
             <Markdown value={full || r.body} />
           </Suspense>

@@ -6,7 +6,7 @@ import {
   FolderClosed,
   GitMerge,
   GripVertical,
-  HardDriveDownload,
+  Import,
   MessageSquare,
   MoreHorizontal,
   Orbit,
@@ -288,8 +288,8 @@ export default function Sidebar() {
       <div className="section-label">
         课题
         <div className="fill" />
-        <IconButton label="导入 AILab2 课题" onClick={() => modal({ type: 'import' })}>
-          <HardDriveDownload />
+        <IconButton label="导入课题" onClick={() => modal({ type: 'import' })}>
+          <Import />
         </IconButton>
       </div>
       <div className="tree">

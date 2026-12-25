@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS topics(
  count INTEGER NOT NULL DEFAULT 0, pos INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS tree ON topics(parent,relation);
+CREATE TABLE IF NOT EXISTS source_imports(
+ digest TEXT PRIMARY KEY,topic TEXT NOT NULL UNIQUE REFERENCES topics(id)
+);
 CREATE TABLE IF NOT EXISTS members(
  id TEXT PRIMARY KEY, topic TEXT NOT NULL REFERENCES topics(id), name TEXT NOT NULL,provider TEXT NOT NULL,
  model TEXT NOT NULL,effort TEXT NOT NULL,enabled INTEGER NOT NULL,seq INTEGER NOT NULL,
@@ -212,7 +215,8 @@ class Store:
         return folder
 
     def tree(self):
-        return self.all("""SELECT t.id,title,parent,relation,touched,count,legacy IS NOT NULL AS imported,
+        return self.all("""SELECT t.id,title,parent,relation,touched,count,
+          (legacy IS NOT NULL OR EXISTS(SELECT 1 FROM source_imports WHERE topic=t.id)) AS imported,
           (SELECT count(*) FROM tasks WHERE topic=t.id AND state!='done') AS open_tasks,
           (SELECT count(*) FROM approvals WHERE topic=t.id AND status='pending') AS pending,
           (SELECT count(*) FROM refs WHERE topic=t.id) AS inherited
