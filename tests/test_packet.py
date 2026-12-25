@@ -47,6 +47,18 @@ class PacketTest(unittest.TestCase):
         self.assertEqual(self.trace["clipped"][0], one)
         self.assertEqual(self.trace["missing"], ["#1234522"])
 
+    def test_scoped_recall_skips_unrelated_history(self):
+        one = self.d.post(self.t, "A", "answer", "校准值 3.4")
+        self.fill()
+        focused = self.pack(f"引用#{one}说明")
+        self.assertIn("校准值 3.4", focused)
+        self.assertIn("背景 89", focused)
+        self.assertNotIn("背景 85", focused)
+        self.assertLessEqual(len(self.trace["messages"]), 5)
+        broad = self.pack("回顾近期进展")
+        self.assertIn("背景 85", broad)
+        self.assertLess(len(focused), len(broad) // 3)
+
     def test_legacy_id_and_current_id_are_different(self):
         self.t = self.d.new("旧项目", legacy="legacy-hash")
         mid = self.d.post(self.t, "D", "archive", "仪器条件", origin=104)

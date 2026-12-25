@@ -5,6 +5,7 @@ import { Lab, type Context, type Member, type Modal } from '../src/api'
 import Composer from '../src/Composer'
 import { Files } from '../src/Files'
 import Markdown from '../src/Markdown'
+import Drawer from '../src/Drawer'
 
 const members: Member[] = (['gpt', 'claude', 'gemini', 'deepseek'] as const).map((provider, i) => ({
   provider,
@@ -159,6 +160,60 @@ describe('有意发送与额度', () => {
     expect(localStorage.getItem('draft-lab')).toBe('保留问题')
   })
 })
+describe('按需读取课题', () => {
+  it('任务逐页读取，查看已完成时重新从最新一页开始', async () => {
+    const { ctx, call } = mockLab()
+    const rows = Array.from({ length: 49 }, (_, i) => ({
+      id: 101 - i,
+      state: 'open',
+      title: '样例' + i,
+      topic: 'lab',
+    }))
+    call
+      .mockResolvedValueOnce(rows)
+      .mockResolvedValueOnce(rows.slice(48))
+      .mockResolvedValueOnce([{ ...rows[0], state: 'done', title: '已完成任务' }])
+    render(
+      <Lab.Provider value={ctx}>
+        <Drawer type="tasks" dirty={vi.fn()} version={1} />
+      </Lab.Provider>,
+    )
+    await screen.findByText('样例47')
+    expect(screen.queryByText('样例48')).toBeNull()
+    expect(call.mock.calls[0]).toEqual([
+      'task.list',
+      expect.objectContaining({ active: true, limit: 49 }),
+    ])
+    fireEvent.click(screen.getByText('较早条目'))
+    await screen.findByText('样例48')
+    expect(call.mock.calls[1][1].before).toBe(rows[47].id)
+    fireEvent.click(screen.getByText('显示已完成'))
+    await screen.findByText('已完成任务')
+    expect(call.mock.calls[2][1]).toMatchObject({ active: false, before: undefined })
+  })
+  it('筛选条件传到数据库，能查到不在最初页面的证据', async () => {
+    const { ctx, call } = mockLab()
+    ctx.t.pins = []
+    call
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { id: 1, body: '很早的证据', sources: [7], category: 'evidence', active: 1, topic: 'lab' },
+      ])
+    render(
+      <Lab.Provider value={ctx}>
+        <Drawer type="knowledge" dirty={vi.fn()} version={1} />
+      </Lab.Provider>,
+    )
+    await screen.findByText(/将重要发言保存/)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'evidence' } })
+    await screen.findByText('很早的证据')
+    expect(call.mock.calls[1]).toEqual([
+      'knowledge.list',
+      expect.objectContaining({ category: 'evidence', active: true }),
+    ])
+  })
+})
+
 describe('资料可控', () => {
   it('本机有草稿且磁盘已改变时阻止保存和附加', async () => {
     const { ctx, call } = mockLab()

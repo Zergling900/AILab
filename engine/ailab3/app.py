@@ -87,7 +87,7 @@ class App:
             return dict(version=__version__, protocol=1)
         info = d.topic(t)
         if method == "topic":
-            return d.summary(t)
+            return d.summary(t, compact=p.get("compact") is True)
         if method == "messages":
             return d.page(t, p.get("before"), p.get("after"), p.get("limit", 40), p.get("search", ""))
         if method == "full":
@@ -139,13 +139,13 @@ class App:
             )
         if method == "file.version":
             found = d.one(
-                "SELECT content FROM file_versions WHERE id=? AND path=? AND topic=?",
+                "SELECT content,sha FROM file_versions WHERE id=? AND path=? AND topic=?",
                 p["id"],
                 p["path"],
                 t,
             )
             if found:
-                return found["content"]
+                return work.read_version(found)
             raise ValueError("该版本不存在。")
         if method == "file.write":
             return work.write_text(d, t, p["path"], p["text"], p["hash"], "user")
@@ -156,7 +156,18 @@ class App:
         if method == "knowledge.source":
             return knowledge.source(d, t, p["id"], p["mid"])
         if method == "knowledge.list":
-            return knowledge.cards(d, t, p.get("active", True), before=p.get("before"))
+            return knowledge.cards(
+                d,
+                t,
+                p.get("active", True),
+                limit=p.get("limit", 120),
+                before=p.get("before"),
+                category=p.get("category", ""),
+            )
+        if method == "task.list":
+            return d.tasks(
+                t, active=p.get("active", True), before=p.get("before"), limit=p.get("limit", 60)
+            )
         if method == "task.add":
             return d.add_task(t, p["title"])
         if method == "task.state":

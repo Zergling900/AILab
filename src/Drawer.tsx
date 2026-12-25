@@ -4,6 +4,7 @@ import {
   useLab,
   type Panel,
   type Card,
+  type Task,
   type Page,
   type Extension,
   type Message,
@@ -17,11 +18,66 @@ import { PanelHeader, IconButton, Blank, Loading } from './bits'
 import { Files } from './Files'
 import { Account, General, Members } from './Settings'
 
-function Tasks() {
-  const { t, change, fail, go } = useLab()
+const chunk = 48
+// Keep the body of a long-running project out of the main window's refresh path.
+function useRows<R extends { id: number }>(
+  method: string,
+  version: number,
+  active: boolean,
+  category = '',
+) {
+  const { call, fail } = useLab()
+  const [rows, set] = useState<R[]>([])
+  const [before, page] = useState<number[]>([])
+  const [loading, fetching] = useState(true)
+  useEffect(() => {
+    let live = true
+    fetching(true)
+    void call<R[]>(method, { active, category, before: before.at(-1), limit: chunk + 1 })
+      .then((result) => {
+        if (live) set(result)
+      })
+      .catch((e) => {
+        if (live) {
+          set([])
+          fail(e)
+        }
+      })
+      .finally(() => {
+        if (live) fetching(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [method, active, category, version, before])
+  const paging =
+    before.length > 0 || rows.length > chunk ? (
+      <div className="line">
+        {before.length > 0 && (
+          <button className="text-link" disabled={loading} onClick={() => page((a) => a.slice(0, -1))}>
+            较新条目
+          </button>
+        )}
+        <div className="fill" />
+        {rows.length > chunk && (
+          <button
+            className="text-link"
+            disabled={loading}
+            onClick={() => page((a) => [...a, rows[chunk - 1].id])}
+          >
+            较早条目
+          </button>
+        )}
+      </div>
+    ) : null
+  return { items: rows.slice(0, chunk), loading, paging, first: () => page([]) }
+}
+
+function Tasks({ version }: { version: number }) {
+  const { change, fail, go } = useLab()
   const [text, set] = useState('')
   const [done, show] = useState(false)
-  const list = t.tasks.filter((r) => done || r.state !== 'done')
+  const { items: list, first, loading, paging } = useRows<Task>('task.list', version, !done)
   return (
     <>
       <form
@@ -30,7 +86,10 @@ function Tasks() {
           e.preventDefault()
           if (text.trim())
             void change('task.add', { title: text })
-              .then(() => set(''))
+              .then(() => {
+                set('')
+                first()
+              })
               .catch(fail)
         }}
       >
@@ -45,83 +104,72 @@ function Tasks() {
         </button>
       </form>
       <div className="subhead">
-        任务 · {list.length}
+        {done ? '全部任务' : '待办任务'}
         <div className="fill" />
-        <button onClick={() => show(!done)}>{done ? '隐藏已完成' : '显示已完成'}</button>
+        <button
+          onClick={() => {
+            first()
+            show(!done)
+          }}
+        >
+          {done ? '隐藏已完成' : '显示已完成'}
+        </button>
       </div>
-      {!list.length && <Blank>还没有待办。也可以在对话里请成员拆分工作并创建任务。</Blank>}
-      {list.map((x) => (
-        <div key={x.id} className="tool-card">
-          <div className="line">
-            <button
-              className={'task-check ' + (x.state === 'done' ? 'checked' : '')}
-              title="切换完成状态"
-              onClick={() =>
-                void change('task.state', {
-                  topic: x.topic,
-                  id: x.id,
-                  state: x.state === 'done' ? 'open' : 'done',
-                }).catch(fail)
-              }
-            >
-              {x.state === 'done' ? <Check /> : <Circle />}
-            </button>
-            <small>T{x.id}</small>
-            <div className="fill" />
-            <select
-              className="compact"
-              value={x.state}
-              onChange={(e) =>
-                void change('task.state', { topic: x.topic, id: x.id, state: e.target.value }).catch(
-                  fail,
-                )
-              }
-            >
-              {Object.entries(stages).map(([v, k]) => (
-                <option key={v} value={v}>
-                  {k}
-                </option>
-              ))}
-            </select>
+      {loading && <Loading />}
+      {!loading && !list.length && <Blank>还没有待办。也可以在对话里请成员拆分工作并创建任务。</Blank>}
+      {!loading &&
+        list.map((x) => (
+          <div key={x.id} className="tool-card">
+            <div className="line">
+              <button
+                className={'task-check ' + (x.state === 'done' ? 'checked' : '')}
+                title="切换完成状态"
+                onClick={() =>
+                  void change('task.state', {
+                    topic: x.topic,
+                    id: x.id,
+                    state: x.state === 'done' ? 'open' : 'done',
+                  }).catch(fail)
+                }
+              >
+                {x.state === 'done' ? <Check /> : <Circle />}
+              </button>
+              <small>T{x.id}</small>
+              <div className="fill" />
+              <select
+                className="compact"
+                value={x.state}
+                onChange={(e) =>
+                  void change('task.state', { topic: x.topic, id: x.id, state: e.target.value }).catch(
+                    fail,
+                  )
+                }
+              >
+                {Object.entries(stages).map(([v, k]) => (
+                  <option key={v} value={v}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className={x.state === 'done' ? 'strike' : ''}>{x.title}</p>
+            {x.summary && <small>{x.summary}</small>}
+            {x.source && (
+              <button className="text-link" onClick={() => go(x.topic, x.source!)}>
+                查看原文 #{x.source}
+              </button>
+            )}
           </div>
-          <p className={x.state === 'done' ? 'strike' : ''}>{x.title}</p>
-          {x.summary && <small>{x.summary}</small>}
-          {x.source && (
-            <button className="text-link" onClick={() => go(x.topic, x.source!)}>
-              查看原文 #{x.source}
-            </button>
-          )}
-        </div>
-      ))}
+        ))}
+      {paging}
     </>
   )
 }
 function Knowledge({ version }: { version: number }) {
   const { t, modal, call, go, change, fail, draft } = useLab()
   const [old, show] = useState(false)
-  const [history, set] = useState<Card[]>([])
-  const [before, page] = useState<number[]>([])
-  const [loading, fetching] = useState(false)
   const [filter, select] = useState('')
-  useEffect(() => {
-    let live = true
-    if (old || before.length) {
-      fetching(true)
-      void call<Card[]>('knowledge.list', { active: !old, before: before.at(-1) })
-        .then((rows) => {
-          if (live) set(rows)
-        })
-        .catch(fail)
-        .finally(() => {
-          if (live) fetching(false)
-        })
-    } else fetching(false)
-    return () => {
-      live = false
-    }
-  }, [old, version, before])
-  const rows = old || before.length ? history : t.cards
-  const items = rows.filter((c) => filter === '' || c.category === filter)
+  const { items, first, loading, paging } = useRows<Card>('knowledge.list', version, !old, filter)
   return (
     <>
       <div className="subhead">
@@ -145,7 +193,14 @@ function Knowledge({ version }: { version: number }) {
         </>
       )}
       <div className="subhead">
-        <select className="compact" value={filter} onChange={(e) => select(e.target.value)}>
+        <select
+          className="compact"
+          value={filter}
+          onChange={(e) => {
+            first()
+            select(e.target.value)
+          }}
+        >
           <option value="">全部类型</option>
           {Object.entries(category).map(([x, k]) => (
             <option key={x} value={x}>
@@ -158,7 +213,7 @@ function Knowledge({ version }: { version: number }) {
           label="历史版本"
           active={old}
           onClick={() => {
-            page([])
+            first()
             show(!old)
           }}
         >
@@ -172,7 +227,7 @@ function Knowledge({ version }: { version: number }) {
       {!loading && !items.length && (
         <Blank>
           {filter
-            ? '本页没有这类条目。'
+            ? '没有这类条目。'
             : old
               ? '暂无历史版本。'
               : '将重要发言保存为问题、假设、证据、异议或决定，后续讨论可以引用。'}
@@ -225,19 +280,7 @@ function Knowledge({ version }: { version: number }) {
             ))}
           </div>
         ))}
-      <div className="line">
-        {!!before.length && (
-          <button className="text-link" onClick={() => page((a) => a.slice(0, -1))}>
-            较新条目
-          </button>
-        )}
-        <div className="fill" />
-        {rows.length >= 120 && (
-          <button className="text-link" onClick={() => page((a) => [...a, rows[rows.length - 1].id])}>
-            较早条目
-          </button>
-        )}
-      </div>
+      {paging}
       {!old && (
         <button
           className="secondary full"
@@ -440,7 +483,7 @@ export default function Drawer({
       <PanelHeader title={type} />
       <div className="tool-body">
         {type === 'tasks' ? (
-          <Tasks />
+          <Tasks version={version} />
         ) : type === 'knowledge' ? (
           <Knowledge version={version} />
         ) : type === 'members' ? (

@@ -78,6 +78,7 @@ export interface Message {
       messages: number[]
       cards: number[]
       tasks: number[]
+      receipts?: number[]
       clipped: number[]
       missing: string[]
       request?: number
@@ -130,9 +131,7 @@ export interface FileRow {
 export interface Topic extends NodeInfo {
   focus: string
   members: Member[]
-  tasks: Task[]
   usage: Usage[]
-  cards: Card[]
   pins: { id: number; author: string; body: string }[]
   approvals: Approval[]
   dir: string

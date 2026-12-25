@@ -77,15 +77,19 @@ def retire(d, tid, key):
         d.log(tid, "retire", id=key)
 
 
-def cards(d, tid, active=True, limit=120, before=None):
+def cards(d, tid, active=True, limit=120, before=None, category=""):
     scope, _ = d.scope(tid)
     qs = ",".join("?" for _ in scope)
+    if category and category not in TYPES:
+        raise ValueError("未知的研究条目类型。")
+    where = "AND category=?" if category else ""
     rows = d.all(
-        f"""SELECT * FROM knowledge WHERE topic IN ({qs}) AND active=? AND id<? ORDER BY id DESC LIMIT ?""",
+        f"""SELECT * FROM knowledge WHERE topic IN ({qs}) AND active=? AND id<? {where} ORDER BY id DESC LIMIT ?""",
         *scope,
         int(active),
         before or 2**62,
-        min(300, limit),
+        *([category] if category else []),
+        max(1, min(300, int(limit))),
     )
     for r in rows:
         r["sources"] = json.loads(r["sources"])

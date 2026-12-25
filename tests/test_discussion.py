@@ -91,6 +91,45 @@ class Discussion(unittest.TestCase):
         self.assertTrue(latest["meta"]["resumed"])
         self.assertEqual(len(latest["meta"]["trace"]["messages"]), 2)
 
+    def test_eight_large_replies_all_reach_second_round(self):
+        self.d.set_pref("context", 3000)
+        original = self.d.post(self.t, "我", "user", "对照条件" * 2000)
+        ids = list(self.ids)
+        for j in range(5):
+            ids.append(self.d.add_member(self.t, f"测试{j}", "gpt", "gpt-fixture"))
+        self.answer = lambda m, p, s, c: reply(
+            "第二轮" if s else m["name"] + "来源" + "测试" * 1800,
+            m["provider"],
+            "native-" + m["id"],
+            2 if s else 1,
+        )
+        self.send(f"根据#{original}讨论", ids, rounds=2)
+        records = self.kinds("answer")
+        one = {r["meta"]["member"]: r["id"] for r in records if r["meta"]["round"] == 1}
+        two = [r for r in records if r["meta"]["round"] == 2]
+        self.assertEqual((len(one), len(two)), (8, 8))
+        for r in two:
+            expected = {n for key, n in one.items() if key != r["meta"]["member"]}
+            trace = r["meta"]["trace"]
+            self.assertTrue(expected.issubset(set(trace["messages"])))
+            self.assertTrue(expected.issubset(set(trace["clipped"])))
+            self.assertIn(original, trace["messages"])
+
+    def test_repeat_attachment_only_for_lost_session(self):
+        (self.d.room(self.t) / "log.md").write_text("FILE_ONCE_42" * 180)
+
+        def answer(m, p, s, c):
+            if s and m["name"] == "Claude":
+                raise RuntimeError("No conversation found with session ID: abcdef")
+            return reply("还有补充", m["provider"], "session-" + m["id"])
+
+        self.answer = answer
+        self.send("讨论附件", self.ids[:2], files=["log.md"], rounds=2)
+        self.assertEqual(len(self.calls), 5)
+        for m, p, session in self.calls:
+            self.assertEqual("FILE_ONCE_42" in p, not bool(session))
+        self.assertFalse(self.kinds("error"))
+
     def test_mentions_and_skip(self):
         self.answer = lambda m, p, s, c: reply("[skip]" if m["name"] == "Claude" else "one")
         self.send("@Claude @GPT 请讨论", self.ids, rounds=3)
@@ -256,6 +295,60 @@ class Discussion(unittest.TestCase):
         self.send(auto=True)
         self.assertEqual(len(self.d.tasks(self.t)), 1)
         self.assertTrue(self.kinds("answer")[-1]["meta"]["warnings"])
+
+    def test_action_receipt_is_sent_once_without_copying_the_file(self):
+        self.answer = lambda *_: reply(
+            action({"op": "write", "path": "probe.md", "text": "UNSHARED_PAYLOAD"})
+        )
+        self.send("新建草稿", auto=True)
+        answer_id = self.kinds("answer")[-1]["id"]
+        self.answer = lambda *_: reply("收到")
+        self.send("上次操作是否完成")
+        self.assertIn("写入 probe.md", self.calls[-1][1])
+        self.assertNotIn("UNSHARED_PAYLOAD", self.calls[-1][1])
+        self.assertEqual(self.kinds("answer")[-1]["meta"]["trace"]["receipts"], [answer_id])
+        self.send("继续")
+        self.assertNotIn("写入 probe.md", self.calls[-1][1])
+
+    def test_cannot_auto_pin_an_unseen_local_note(self):
+        secret = self.d.post(self.t, "我", "note", "本机草稿")
+        self.answer = lambda *_: reply(action({"op": "pin", "id": secret}))
+        self.send("检验修改边界", auto=True)
+        self.assertEqual(self.d.pins(self.t, 1, 100), [])
+        self.assertTrue(self.kinds("answer")[-1]["meta"]["warnings"])
+        self.send(f"置顶#{secret}", auto=True)
+        self.assertEqual(self.d.pins(self.t, 1, 100)[0]["id"], secret)
+
+    def test_human_correction_during_request_is_preserved(self):
+        task = self.d.add_task(self.t, "校准频谱")
+
+        def race(*_):
+            time.sleep(0.002)
+            self.d.task_state(self.t, task, "paused", "缺原始谱")
+            return reply(action({"op": "state", "task": task, "state": "done"}))
+
+        self.answer = race
+        self.send(f"检查T{task}", auto=True)
+        self.assertEqual(self.d.tasks(self.t)[0]["state"], "paused")
+        self.assertTrue(self.kinds("answer")[-1]["meta"]["warnings"])
+        self.answer = lambda *_: reply("收到")
+        self.send("当前进度")
+        self.assertIn("缺原始谱", self.calls[-1][1])
+        self.send("其他问题")
+        self.assertNotIn("缺原始谱", self.calls[-1][1])
+        self.d.task_state(self.t, task, "done", "校准资料已核准")
+        self.send("有没有更新")
+        self.assertIn("校准资料已核准", self.calls[-1][1])
+        self.send(f"回忆T{task}")
+        self.assertIn("校准资料已核准", self.calls[-1][1])
+
+    def test_evidence_action_cannot_cite_itself_by_default(self):
+        self.answer = lambda *_: reply(
+            action({"op": "knowledge", "category": "evidence", "text": "无据结论", "sources": []})
+        )
+        self.send()
+        self.assertFalse(self.d.summary(self.t)["approvals"])
+        self.assertIn("必须指向已有记录", self.kinds("answer")[-1]["meta"]["warnings"][0])
 
     def test_auto_only_scoped_modifications(self):
         self.answer = lambda *_: reply(

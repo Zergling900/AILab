@@ -161,6 +161,16 @@ function MessageView({
                     <span key={n}>T{n}</span>
                   ))}
                 </div>
+                {!!trace.receipts?.length && (
+                  <div>
+                    操作回执{' '}
+                    {trace.receipts.map((n) => (
+                      <button className="text-link" key={n} onClick={() => go(t.id, n)}>
+                        #{n}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {!!trace.clipped.length && <div>⁕ 仅提供片段</div>}
                 {!!trace.missing.length && <div>未提供 {trace.missing.join('、')}</div>}
                 {r.meta.resumed && <div>接续会话可能保留更早的内容。</div>}

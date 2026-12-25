@@ -54,7 +54,7 @@ function App() {
     const preferred = active.current || state.settings.selected
     const id = state.topics.find((x) => x.id === preferred)?.id || state.topics[0].id
     active.current = id
-    const detail = await rpc<Topic>('topic', { topic: id })
+    const detail = await rpc<Topic>('topic', { topic: id, compact: true })
     if (gen !== revision.current) return
     boot(state)
     topic(detail)

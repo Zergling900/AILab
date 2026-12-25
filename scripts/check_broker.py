@@ -99,7 +99,7 @@ def main(exe, rows):
             state = c.call("bootstrap")
             assert Path(state["dataDir"]).samefile(home)
             c.topic = state["topics"][0]["id"]
-            assert c.call("topic")["count"] == rows
+            assert c.call("topic", compact=True)["count"] == rows
             last = c.call("messages")
             assert len(last["messages"]) == min(40, rows)
             print(
@@ -152,7 +152,7 @@ def main(exe, rows):
             reboot = c.call("bootstrap")
             c.topic = reboot["topics"][0]["id"]
             assert reboot["plugins"] and "error" not in reboot["plugins"][0]
-            assert c.call("topic")["cards"][0]["id"] == key
+            assert c.call("knowledge.list", limit=49)[0]["id"] == key
             assert c.call("messages")["messages"][-1]["id"] == n
             assert c.call("file.read", path="case/test.xyz")["text"].startswith("2\n")
             print(

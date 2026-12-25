@@ -67,6 +67,62 @@ class Workspace(unittest.TestCase):
         self.assertEqual(self.call("decide", key=key, accept=False), "已拒绝")
         self.assertEqual((self.room / name).read_bytes(), b"\x00unchanged")
 
+    def test_archive_roundtrip_including_existing_plain_versions(self):
+        path = "run.sh"
+        content = "#!/bin/sh\n" + "# 测量条件 1.2345\n" * 3000
+        base = self.call("file.write", path=path, text=content, hash="absent")
+        (self.room / path).chmod(0o700)
+        self.call("file.write", path=path, text="updated", hash=base)
+        self.assertTrue((self.room / path).stat().st_mode & 0o100)
+        row = self.d.one("SELECT id,content,sha FROM file_versions WHERE topic=?", self.t)
+        self.assertIsInstance(row["content"], bytes)
+        self.assertLess(len(row["content"]), len(content.encode()) // 10)
+        self.assertEqual(self.call("file.version", path=path, id=row["id"]), content)
+        self.assertEqual(work.read_version({"content": content, "sha": base}), content)
+        with self.assertRaisesRegex(ValueError, "校验"):
+            work.read_version({**row, "sha": "bad"})
+        self.assertEqual((self.room / path).read_text(), "updated")
+
+    def test_paged_topics_fetch_panels_only_on_request(self):
+        src = self.d.new("子课题")
+        self.d.link(src, self.t, "merge")
+        from ailab3.knowledge import add
+
+        evidence = add(self.d, self.t, "evidence", "准确度", [self.mid])
+        with self.d.tx():
+            for n in range(205):
+                tid = src if n % 2 else self.t
+                self.d.add_task(tid, str(n), state="done" if n == 1 else "open")
+                add(self.d, tid, "question", "问题" + str(n), [])
+        view = self.call("topic", compact=True)
+        self.assertNotIn("tasks", view)
+        self.assertNotIn("cards", view)
+        self.assertEqual([x["id"] for x in self.call("knowledge.list", category="evidence")], [evidence])
+        for method, count in (("task.list", 204), ("knowledge.list", 206)):
+            seen = []
+            while True:
+                page = self.call(method, limit=48, before=seen[-1] if seen else None)
+                if not page:
+                    break
+                self.assertLessEqual(len(page), 48)
+                seen.extend(item["id"] for item in page)
+            self.assertEqual(len(seen), count)
+            self.assertEqual(seen, sorted(set(seen), reverse=True))
+
+    def test_two_fields_have_independent_guards(self):
+        ops = [
+            {"op": "rename", "title": "验证"},
+            {"op": "focus", "text": "精度"},
+            {"op": "rename", "title": "另一个标题"},
+        ]
+        keys = [work.queue(self.d, self.t, self.mid, work.prepare(self.d, self.t, op, {})) for op in ops]
+        for key in keys[:2]:
+            self.call("decide", key=key, accept=True)
+        self.assertEqual(self.d.topic(self.t)["title"], "验证")
+        self.assertEqual(self.d.topic(self.t)["focus"], "精度")
+        with self.assertRaisesRegex(ValueError, "课题已经变动"):
+            self.call("decide", key=keys[-1], accept=True)
+
     def test_no_implicit_overwrite(self):
         (self.room / "note.md").write_text("old")
         for files in ({}, {"note.md": "wrong"}):

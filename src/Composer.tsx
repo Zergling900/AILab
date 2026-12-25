@@ -384,7 +384,7 @@ export default function Composer({ preset, sent }: Props) {
           ? '本机笔记 · 仅在引用或置顶时发给成员'
           : job
             ? '讨论进行中 · 关闭窗口后继续'
-            : (files.length ? '附上的文本将发给所选模型' : '用 #编号 引用原文，K编号 引用课题现状') +
+            : (files.length ? '附上的文本将发给所选模型' : '引用原文 #编号　现状 K编号　任务 T编号') +
               '　·　Shift ↵ 换行'}
       </div>
     </div>

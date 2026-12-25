@@ -6,9 +6,10 @@ or keep a model-written summary in sync. The trace contains IDs, never duplicate
 
 from __future__ import annotations
 import re
-from .knowledge import brief, literal_candidates
+from .knowledge import CARD, brief, literal_candidates
 
 RECORD = re.compile(r"(?<![a-zA-Z0-9_#])#([1-9][0-9]{0,12})(?![a-zA-Z0-9_])")
+TASK = re.compile(r"(?<![a-zA-Z0-9_])T([1-9][0-9]{0,12})(?![a-zA-Z0-9_])")
 LEGACY = re.compile(r"(?<![a-zA-Z0-9_])\[([0-9]{3,10})\]")
 ANCHOR = re.compile(
     r'「([^「」\n]{3,45})」|“([^“”\n]{3,45})”|"([^"\n]{3,45})"|(?<![A-Za-z0-9_])([A-Za-z]{1,14}[-_][A-Za-z]*[0-9][A-Za-z0-9._-]{1,24})(?![A-Za-z0-9_])'
@@ -53,6 +54,47 @@ def recall(d, tid, keys, current):
     return output
 
 
+def task_text(d, tid, query, budget, trace, since):
+    # Closed work is visible by ID. A resumed client needs the changes since
+    # its snapshot, including work completed while it was responding.
+    wanted = list(dict.fromkeys(int(x) for x in TASK.findall(query)))[:5]
+    tasks = {}
+    if wanted:
+        scope, _ = d.scope(tid)
+        qs = ",".join("?" for _ in scope)
+        for n in wanted:
+            row = d.one(f"SELECT * FROM tasks WHERE id=? AND topic IN ({qs})", n, *scope)
+            if row:
+                tasks[n] = row
+            else:
+                trace["missing"].append(f"T{n}")
+    for row in d.all(
+        """SELECT * FROM tasks WHERE topic=? AND ts>?
+            AND (state!='done' OR ?>0) ORDER BY ts DESC LIMIT 8""",
+        tid,
+        since,
+        since,
+    ):
+        tasks.setdefault(row["id"], row)
+    lines = []
+    for n, row in tasks.items():
+        limit = min(460 if n in wanted else 168, budget - 1)
+        if limit < 28:
+            if n in wanted:
+                trace["missing"].append(f"T{n}")
+            continue
+        label = "关联课题只读 " if row["topic"] != tid else ""
+        line = f"T{n} {label}{row['state']} {row['title']}"
+        if row["summary"]:
+            line += " · " + row["summary"]
+        if len(line) > limit:
+            line = line[: limit - 1] + "…"
+        lines.append(line)
+        trace["tasks"].append(n)
+        budget -= len(line) + 1
+    return "\n".join(lines)
+
+
 def build(d, tid, query, member, session=None, trace=None):
     info = d.topic(tid)
     limit = d.preference("context", 10000)
@@ -73,29 +115,32 @@ def build(d, tid, query, member, session=None, trace=None):
     cited = cited[:8]
     keys = anchors(query)
     state = brief(d, tid, query, min(1450, limit // 5), trace, keys, session is not None)
-    tasks = []
-    task_limit = min(820, limit // 10)
-    for item in d.all(
-        "SELECT id,title,state FROM tasks WHERE topic=? AND state!='done' ORDER BY ts DESC LIMIT 10", tid
-    ):
-        line = f"T{item['id']} {item['state']} {item['title']}"
-        if len(line) > task_limit:
-            break
-        tasks.append(line)
-        trace["tasks"].append(item["id"])
-        task_limit -= len(line) + 1
+    since = (session or {}).get("stamp", 0)
+    tasks = task_text(d, tid, query, min(820, limit // 10), trace, since)
+    receipts = d.all(
+        """SELECT mid,result FROM approvals WHERE topic=? AND status!='pending' AND ts>?
+                      ORDER BY ts DESC LIMIT 3""",
+        tid,
+        since,
+    )
+    trace["receipts"] = list(dict.fromkeys(row["mid"] for row in receipts))
 
     # The full project instructions are sent at the start of the CLI session
     # by chat.py. They're separate from this adjustable history allowance.
     lead = f"课题 {info['title']}。"
     if tasks:
-        lead += "\n未结任务：" + " / ".join(tasks)
+        lead += "\n任务记录（节选）\n" + tasks
+    if receipts:
+        lead += "\n工作台操作回执（仅表示当时的结果）\n" + "\n".join(
+            f"#{r['mid']} {r['result'][:96]}" for r in receipts
+        )
     if state:
         lead += "\n课题现状（保留条目的类型与不确定性）\n" + state
     if trace["missing"]:
         lead += "\n未提供：" + "、".join(trace["missing"][:8])
-    remaining = max(0, limit - len(lead) - 138)
-    refs, important, matched, history = [], [], [], []
+    remaining = max(0, limit - len(lead) - 148)
+    refs, important, matched, history, debate = [], [], [], [], []
+    peers = [r for r in member.get("peers", []) if not session or r["member"] != member.get("id")]
     seen = set()
 
     def add(row, cap, lines):
@@ -117,7 +162,7 @@ def build(d, tid, query, member, session=None, trace=None):
         trace["messages"].append(mid)
 
     if cited:
-        cap = max(68, min(3400, int(remaining * 0.78) // len(cited)))
+        cap = max(68, min(3400, int(remaining * (0.44 if peers else 0.78)) // len(cited)))
         for mid in cited:
             try:
                 add(d.visible(tid, mid), cap, refs)
@@ -125,6 +170,11 @@ def build(d, tid, query, member, session=None, trace=None):
                 trace["missing"].append("#" + str(mid))
                 refs.append(f"#{mid} 无法在本课题查到")
                 remaining -= 24
+    if peers:
+        # Reserve space for each speaker, independent of completion order.
+        for i, row in enumerate(peers):
+            free = remaining if session else int(remaining * 0.86)
+            add(row, min(2300, max(65, free // (len(peers) - i) - 1)), debate)
     if not session and remaining > 80:
         pin_limit = min(1900, remaining // 2)
         used = remaining
@@ -133,17 +183,28 @@ def build(d, tid, query, member, session=None, trace=None):
     if remaining > 200:
         for row in recall(d, tid, keys, member.get("current")):
             add(row, min(600, remaining // 2), matched)
-    for r in reversed(d.page(tid, limit=30, clip=3000)["messages"]):
+    focused = bool(refs or matched or TASK.search(query) or CARD.search(query))
+    allowance = min(remaining, 1800) if focused else remaining
+    # If the user has identified the material, use only the nearest exchanges
+    # for continuity. Explicit sources and the previous round are accounted for above.
+    for r in reversed(
+        d.page(tid, before=member.get("current"), limit=12 if focused else 30, clip=3000)["messages"]
+    ):
         if r["kind"] not in ("user", "answer", "archive") or r["id"] == member.get("current"):
             continue
         if session and (r["id"] <= session["last"] or r["meta"].get("member") == member.get("id")):
             continue
-        add(r, 2200, history)
+        if focused and (len(history) >= 4 or allowance < 65):
+            break
+        left = remaining
+        add(r, min(2200, allowance), history)
+        allowance -= left - remaining
         if remaining < 65:
             break
     parts = [lead]
     for label, lines in (
         ("引用", refs),
+        ("上轮发言", debate),
         ("置顶", important),
         ("按关键词找回", matched),
         ("增量" if session else "近期发言", history[::-1]),

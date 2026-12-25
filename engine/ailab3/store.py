@@ -67,12 +67,16 @@ CREATE TABLE IF NOT EXISTS tasks(
  state TEXT NOT NULL, source INTEGER REFERENCES messages(id),ts REAL NOT NULL,summary TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS tasks_by_topic ON tasks(topic,state,id);
+CREATE INDEX IF NOT EXISTS task_cursor ON tasks(topic,id);
+CREATE INDEX IF NOT EXISTS task_updated ON tasks(topic,ts DESC);
 CREATE TABLE IF NOT EXISTS approvals(
  id TEXT PRIMARY KEY, topic TEXT NOT NULL REFERENCES topics(id), mid INTEGER REFERENCES messages(id),
  action TEXT NOT NULL,status TEXT NOT NULL, result TEXT NOT NULL DEFAULT '',ts REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS actions_by_topic ON approvals(topic,status);
 CREATE INDEX IF NOT EXISTS acts_by_msg ON approvals(mid);
+CREATE INDEX IF NOT EXISTS recent_decisions ON approvals(topic,ts DESC) WHERE status!='pending';
+CREATE INDEX IF NOT EXISTS action_queue ON approvals(topic,(status='pending') DESC,ts DESC);
 CREATE TABLE IF NOT EXISTS sessions(
  member TEXT PRIMARY KEY REFERENCES members(id),sid TEXT NOT NULL,model TEXT NOT NULL,
  turns INTEGER NOT NULL,last INTEGER NOT NULL,revision TEXT NOT NULL,usage TEXT NOT NULL,stamp REAL NOT NULL
@@ -516,11 +520,15 @@ class Store:
         )
         self.log(tid, "task", id=task, state=state)
 
-    def tasks(self, tid):
+    def tasks(self, tid, *, active=False, before=None, limit=200):
         scope, _ = self.scope(tid)
         qs = ",".join("?" for _ in scope)
+        where = "AND state!='done'" if active else ""
         return self.all(
-            f"SELECT * FROM tasks WHERE topic IN ({qs}) ORDER BY state='done',ts DESC LIMIT 200", *scope
+            f"SELECT * FROM tasks WHERE topic IN ({qs}) AND id<? {where} ORDER BY id DESC LIMIT ?",
+            *scope,
+            before or 2**62,
+            max(1, min(200, int(limit))),
         )
 
     def usage(self, tid=None):
@@ -551,15 +559,15 @@ class Store:
             limit,
         )
 
-    def summary(self, tid):
+    def summary(self, tid, compact=False):
         info = self.topic(tid)
         info["legacy"] = bool(info["legacy"])
         from .knowledge import cards
 
+        if not compact:
+            info.update(tasks=self.tasks(tid), cards=cards(self, tid))
         info.update(
             members=self.members(tid),
-            tasks=self.tasks(tid),
-            cards=cards(self, tid),
             pins=self.pins(tid, 40, 88),
             approvals=self.all(
                 """SELECT id,mid,status,result,ts FROM approvals WHERE topic=?

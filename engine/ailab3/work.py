@@ -8,6 +8,7 @@ import os
 import re
 import stat
 import time
+import zlib
 from pathlib import Path
 from .store import clean, uid, encode
 
@@ -60,6 +61,29 @@ def listing(room, depth=4, limit=240):
 
 def digest(text):
     return hashlib.sha256(text.encode()).hexdigest() if text is not None else "absent"
+
+
+def history_value(text):
+    """Keep short/incompressible versions as ordinary SQLite text."""
+    raw = text.encode()
+    if len(raw) > 1024:
+        packed = zlib.compress(raw, level=3)
+        if len(packed) * 10 < len(raw) * 9:
+            return packed
+    return text
+
+
+def read_version(row):
+    value = row["content"]
+    if isinstance(value, bytes):
+        decoder = zlib.decompressobj()
+        value = decoder.decompress(value, MAX_TEXT + 1)
+        if not decoder.eof or len(value) > MAX_TEXT or decoder.unused_data:
+            raise ValueError("历史版本损坏，保持文件原样。")
+        value = value.decode("utf-8")
+    if digest(value) != row["sha"]:
+        raise ValueError("历史版本校验失败，保持文件原样。")
+    return value
 
 
 @contextlib.contextmanager
@@ -126,7 +150,7 @@ def write_text(store, tid, path, content, expected, source):
                 "INSERT INTO file_versions(topic,path,content,sha,source,ts) VALUES(?,?,?,?,?,?)",
                 tid,
                 path,
-                old,
+                history_value(old),
                 digest(old),
                 source,
                 time.time(),
@@ -134,6 +158,11 @@ def write_text(store, tid, path, content, expected, source):
         temp = ".draft-" + uid()
         raw = os.open(temp, os.O_CREAT | os.O_WRONLY | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=fd)
         with os.fdopen(raw, "wb") as f:
+            if (
+                old is not None
+                and os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode & stat.S_IXUSR
+            ):
+                os.fchmod(f.fileno(), 0o700)
             f.write(content.encode())
             f.flush()
             os.fsync(f.fileno())
@@ -200,7 +229,7 @@ def extract(text):
     return text[: match.start()].strip() or "已准备工作台修改。", actions
 
 
-def prepare(store, tid, op, attached):
+def prepare(store, tid, op, attached, trace=None, frozen_at=None):
     """Capture revision and compare-and-swap guards before proposing edits."""
     typ = op.get("op")
     fields = {
@@ -216,10 +245,12 @@ def prepare(store, tid, op, attached):
     if not isinstance(typ, str) or typ not in fields or op.keys() - fields[typ] - {"op"}:
         raise ValueError("动作或参数不受支持，请重新说明。")
     a = {"op": typ}
+    delivered = set(trace["messages"]) | {trace["request"]} if trace is not None else None
     if typ in ("task", "branch", "rename"):
         a["title"] = clean(op.get("title"), 250 if typ == "task" else 96)
     if typ in ("rename", "focus"):
-        a["revision"] = store.topic(tid)["revision"]
+        field = "title" if typ == "rename" else "focus"
+        a["before"] = store.topic(tid)[field]
     if typ == "focus":
         a["text"] = clean(op.get("text"), 4000)
     if typ == "knowledge":
@@ -236,10 +267,16 @@ def prepare(store, tid, op, attached):
             text=clean(op["text"], 1500),
             sources=[int(x) for x in op["sources"]],
         )
+        if a["category"] in ("evidence", "decision") and not a["sources"]:
+            raise ValueError("证据和决定必须指向已有记录。请先引用原文。")
         for x in a["sources"]:
+            if delivered is not None and x not in delivered:
+                raise ValueError(f"本次没有提供 #{x}，请先引用原文。")
             store.visible(tid, x)
     if typ == "pin":
         a["id"] = int(op.get("id"))
+        if delivered is not None and a["id"] not in delivered:
+            raise ValueError("只能置顶本轮提供的原文，请先用 #编号 引用。")
         store.visible(tid, a["id"])
     if typ == "state":
         a.update(
@@ -258,6 +295,10 @@ def prepare(store, tid, op, attached):
             "rejected",
         ):
             raise ValueError("任务不属于此课题或状态无效。")
+        if trace is not None and a["task"] not in trace["tasks"]:
+            raise ValueError("只能更新本轮提供的任务，请用 T编号 明确指定。")
+        if frozen_at is not None and task["ts"] > frozen_at:
+            raise ValueError("生成回复时该任务已变化，请重新核对。")
         a["revision"] = task["ts"]
     if typ == "write":
         path = local_name(op.get("path"))
@@ -317,8 +358,16 @@ def decide(store, tid, key, accept):
         if accept:
             if row.get("conflict"):
                 raise ValueError("文件已经变化或不可读取，请重新提出。")
-            if typ in ("rename", "focus") and store.topic(tid)["revision"] != a["revision"]:
-                raise ValueError("课题已经变动，请核对后重新提出。")
+            if typ in ("rename", "focus"):
+                info = store.topic(tid)
+                field = "title" if typ == "rename" else "focus"
+                unchanged = (
+                    (info[field] == a["before"])
+                    if "before" in a
+                    else (info["revision"] == a["revision"])
+                )
+                if not unchanged:
+                    raise ValueError("课题已经变动，请核对后重新提出。")
             if typ == "rename":
                 store.edit(tid, title=a["title"])
                 result = "更名为「" + a["title"] + "」"
@@ -351,9 +400,10 @@ def decide(store, tid, key, accept):
             else:
                 raise ValueError("不支持的操作")
         store.run(
-            "UPDATE approvals SET status=?,result=? WHERE id=?",
+            "UPDATE approvals SET status=?,result=?,ts=? WHERE id=?",
             "done" if accept else "refused",
             result,
+            time.time(),
             key,
         )
         store.log(tid, "decision", key=key, accept=accept, op=typ)
