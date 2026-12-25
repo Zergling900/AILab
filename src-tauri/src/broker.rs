@@ -1,0 +1,214 @@
+//! A single private child process. Web content never gets a command launcher.
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Arc, Mutex,
+};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::sync::oneshot;
+type Answer = Result<Value, String>;
+type Pending = HashMap<u64, oneshot::Sender<Answer>>;
+
+#[derive(Default)]
+struct State {
+    pending: Pending,
+    failure: Option<String>,
+    running: HashSet<String>,
+    terminals: HashSet<String>,
+}
+pub struct Broker {
+    inner: Arc<Mutex<State>>,
+    input: Mutex<Option<ChildStdin>>,
+    child: Mutex<Option<Child>>,
+    next: AtomicU64,
+}
+fn engine(app: &AppHandle) -> std::io::Result<Child> {
+    let resources = app.path().resource_dir().map_err(std::io::Error::other)?;
+    let binary = resources.join("engine/ailab3-engine");
+    let mut cmd = if cfg!(debug_assertions) {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let venv = root.join(".local/venv/bin/python3");
+        let mut command = if venv.exists() {
+            Command::new(venv)
+        } else {
+            Command::new("python3")
+        };
+        command.arg(root.join("engine/entry.py"));
+        if std::env::var_os("AILAB3_HOME").is_none() {
+            command.env("AILAB3_HOME", root.join(".local/dev-data"));
+        }
+        command
+    } else {
+        Command::new(binary)
+    };
+    let mut paths = vec![
+        std::path::PathBuf::from("/opt/homebrew/bin"),
+        "/usr/local/bin".into(),
+        "/usr/bin".into(),
+        "/bin".into(),
+    ];
+    if let Some(ospath) = std::env::var_os("PATH") {
+        paths.extend(std::env::split_paths(&ospath));
+    }
+    if let Ok(path) = std::env::join_paths(paths) {
+        cmd.env("PATH", path);
+    }
+    cmd.env_remove("PYTHONHOME")
+        .env_remove("PYTHONPATH")
+        .env("PYTHONUTF8", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+}
+impl Broker {
+    pub fn new(app: &AppHandle) -> Self {
+        let this = Self {
+            inner: Default::default(),
+            input: Default::default(),
+            child: Default::default(),
+            next: AtomicU64::new(1),
+        };
+        let mut p = match engine(app) {
+            Ok(v) => v,
+            Err(e) => {
+                this.inner.lock().unwrap().failure = Some(format!("研究引擎未启动。{e}"));
+                return this;
+            }
+        };
+        let out = p.stdout.take().unwrap();
+        *this.input.lock().unwrap() = p.stdin.take();
+        *this.child.lock().unwrap() = Some(p);
+        let state = this.inner.clone();
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            let mut reason = "研究引擎已断开，请退出后重新打开。".to_string();
+            for line in BufReader::new(out).lines().map_while(Result::ok) {
+                let Ok(mut msg) = serde_json::from_str::<Value>(&line) else {
+                    continue;
+                };
+                if msg["fatal"] == true {
+                    reason = msg["error"]
+                        .as_str()
+                        .unwrap_or("无法打开数据目录。")
+                        .to_owned();
+                    break;
+                }
+                if let Some(id) = msg["id"].as_u64() {
+                    let sender = state.lock().unwrap().pending.remove(&id);
+                    if let Some(tx) = sender {
+                        let result = if let Some(e) = msg["error"].as_str() {
+                            Err(e.to_string())
+                        } else {
+                            Ok(msg["value"].take())
+                        };
+                        let _ = tx.send(result);
+                    }
+                } else if let Some(kind) = msg["event"].as_str() {
+                    if let Some(t) = msg["payload"]["topic"].as_str() {
+                        if kind == "sync" && msg["payload"]["complete"] == true {
+                            state.lock().unwrap().running.remove(t);
+                        }
+                        if kind == "pty-exit" {
+                            state.lock().unwrap().terminals.remove(t);
+                        }
+                    }
+                    let _ = handle.emit("engine-event", &msg);
+                }
+            }
+            let pending = {
+                let mut s = state.lock().unwrap();
+                s.failure = Some(reason.clone());
+                s.running.clear();
+                s.terminals.clear();
+                std::mem::take(&mut s.pending)
+            };
+            for (_, tx) in pending {
+                let _ = tx.send(Err(reason.clone()));
+            }
+            let _ = handle.emit("engine-down", reason);
+        });
+        this
+    }
+    pub fn busy(&self) -> bool {
+        let state = self.inner.lock().unwrap();
+        !state.running.is_empty() || !state.terminals.is_empty()
+    }
+    pub async fn call(&self, method: String, params: Value) -> Answer {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = oneshot::channel();
+        let topic = params["topic"].as_str().unwrap_or("").to_string();
+        let mut raw = serde_json::to_vec(&json!({"id":id,"method":method,"params":params}))
+            .map_err(|e| e.to_string())?;
+        if raw.len() > 1_990_000 || method == "shutdown" {
+            return Err("请求过大或无效。".into());
+        }
+        raw.push(b'\n');
+        let (job, terminal) = {
+            let mut s = self.inner.lock().unwrap();
+            if let Some(f) = &s.failure {
+                return Err(f.clone());
+            }
+            let job = method == "send" && params["note"] != true && s.running.insert(topic.clone());
+            let terminal = method == "term.open" && s.terminals.insert(topic.clone());
+            s.pending.insert(id, tx);
+            (job, terminal)
+        };
+        let written = self
+            .input
+            .lock()
+            .unwrap()
+            .as_mut()
+            .is_some_and(|pipe| pipe.write_all(&raw).is_ok());
+        let result = if !written {
+            Err("研究引擎已关闭。".into())
+        } else {
+            match tokio::time::timeout(
+                Duration::from_secs(if method.starts_with("legacy.") {
+                    900
+                } else {
+                    100
+                }),
+                rx,
+            )
+            .await
+            {
+                Ok(Ok(result)) => result,
+                _ => Err("操作超时。请刷新状态确认结果，避免重复提交。".into()),
+            }
+        };
+        if result.is_err() {
+            let mut s = self.inner.lock().unwrap();
+            s.pending.remove(&id);
+            if job {
+                s.running.remove(&topic);
+            }
+            if terminal {
+                s.terminals.remove(&topic);
+            }
+        }
+        result
+    }
+    pub fn shutdown(&self) {
+        if let Some(mut pipe) = self.input.lock().unwrap().take() {
+            let _ = pipe.write_all(b"{\"method\":\"shutdown\"}\n");
+        }
+        if let Some(mut p) = self.child.lock().unwrap().take() {
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(5) {
+                if !matches!(p.try_wait(), Ok(None)) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(40));
+            }
+            let _ = p.kill();
+            let _ = p.wait();
+        }
+    }
+}

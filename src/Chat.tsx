@@ -1,0 +1,446 @@
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowUp,
+  BookPlus,
+  Check,
+  CheckCheck,
+  ChevronRight,
+  Copy,
+  GitBranch,
+  GripVertical,
+  Info,
+  Pin,
+  PinOff,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
+import {
+  useLab,
+  rpc,
+  listenEngine,
+  type Job,
+  type Page,
+  type Message,
+  fmtDate,
+  fmtTime,
+  number,
+} from './api'
+import { IconButton, Badge, Wave, Loading, Blank } from './bits'
+import Composer from './Composer'
+const Markdown = lazy(() => import('./Markdown'))
+
+function MessageView({
+  r,
+  selected,
+  choose,
+  dragIds,
+}: {
+  r: Message
+  selected: boolean
+  choose: () => void
+  dragIds: number[]
+}) {
+  const { t, go, call, modal, change, fail, toast } = useLab()
+  const [details, more] = useState(false)
+  const [full, expand] = useState('')
+  const stat = r.meta.stats
+  const trace = r.meta.trace
+  const approvals = t.approvals.filter((a) => a.mid === r.id)
+  const mine = r.kind === 'user' || r.kind === 'note'
+  async function copy() {
+    const text = r.clipped && !full ? (await call<Message>('full', { id: r.id })).body : full || r.body
+    try {
+      await navigator.clipboard.writeText(text)
+      toast('已拷贝')
+    } catch {
+      const box = document.createElement('textarea')
+      box.value = text
+      document.body.appendChild(box)
+      box.select()
+      const ok = document.execCommand('copy')
+      box.remove()
+      toast(ok ? '已拷贝' : '请选中原文后按 ⌘C')
+    }
+  }
+  if (r.kind === 'notice')
+    return (
+      <div data-id={r.id} className="notice">
+        {r.body}
+      </div>
+    )
+  return (
+    <article
+      data-id={r.id}
+      className={'message ' + (mine ? 'mine ' : '') + (selected ? 'chosen ' : '') + r.kind}
+    >
+      <div
+        className="drag-message"
+        data-transfer={JSON.stringify({ topic: t.id, ids: dragIds })}
+        onClick={choose}
+        title="选择消息或拖到侧栏拆分课题"
+      >
+        {selected ? <Check size={14} /> : <GripVertical size={16} />}
+      </div>
+      <Badge name={r.author} provider={r.meta.provider} />
+      <div className="message-main">
+        <div className="message-head">
+          <strong>{r.author}</strong>
+          {r.kind === 'note' && <span className="tag">笔记</span>}
+          {r.topic !== t.id && (
+            <button className="tag" onClick={() => go(r.topic, r.id)} title="回到原课题">
+              {r.topic_title}
+            </button>
+          )}
+          {r.origin != null && <small>原 [{String(r.origin).padStart(3, '0')}]</small>}
+          <button className="number-label" title="查看出处和用量" onClick={() => more(!details)}>
+            #{r.id}
+          </button>
+          <time title={fmtDate(r.ts)}>{fmtTime(r.ts)}</time>
+          {!!r.pinned && <Pin size={12} className="accent" />}
+          <div className="fill" />
+          <div className="row-actions">
+            <IconButton label="拷贝原文" onClick={() => void copy().catch(fail)}>
+              <Copy />
+            </IconButton>
+            <IconButton
+              label={r.pinned ? '取消置顶' : '置顶为上下文'}
+              onClick={() => void change('pin', { id: r.id, on: !r.pinned }).catch(fail)}
+            >
+              {r.pinned ? <PinOff /> : <Pin />}
+            </IconButton>
+            <IconButton
+              label="加入课题现状"
+              onClick={() => modal({ type: 'card', ids: [r.id], body: r.body.slice(0, 500) })}
+            >
+              <BookPlus />
+            </IconButton>
+            <IconButton
+              label="拆为子课题"
+              onClick={() => modal({ type: 'split', ids: dragIds, source: t.id })}
+            >
+              <GitBranch />
+            </IconButton>
+            <IconButton label="详细信息" active={details} onClick={() => more(!details)}>
+              <Info />
+            </IconButton>
+          </div>
+        </div>
+        {details && (
+          <div className="metadata">
+            {fmtDate(r.ts)} {fmtTime(r.ts)} · {r.meta.model || r.kind}
+            {r.meta.effort && ' / ' + r.meta.effort}
+            {stat && (
+              <>
+                {' '}
+                · {r.meta.resumed ? '已接续' : '新会话'}
+                <br />
+                输入 {number(stat.input)} · 缓存读取 {number(stat.cached)} · 输出 {number(stat.output)}{' '}
+                tokens · 递交 {number(r.meta.chars)} 字
+              </>
+            )}
+            {trace && (
+              <div className="trace">
+                <div>
+                  本次递交{' '}
+                  {trace.request && (
+                    <button className="text-link" onClick={() => go(t.id, trace.request)}>
+                      #{trace.request}
+                    </button>
+                  )}
+                  {trace.messages.map((n) => (
+                    <button key={n} className="text-link" onClick={() => go(t.id, n)}>
+                      #{n}
+                      {trace.clipped.includes(n) ? '⁕' : ''}
+                    </button>
+                  ))}
+                  {trace.cards.map((n) => (
+                    <span key={n}>K{n}</span>
+                  ))}
+                  {trace.tasks.map((n) => (
+                    <span key={n}>T{n}</span>
+                  ))}
+                </div>
+                {!!trace.clipped.length && <div>⁕ 仅提供片段</div>}
+                {!!trace.missing.length && <div>未提供 {trace.missing.join('、')}</div>}
+                {r.meta.resumed && <div>接续会话可能保留更早的内容。</div>}
+              </div>
+            )}
+            {r.meta.to && <> · 发给 {r.meta.to.join('、')}</>}
+            {r.meta.refs?.length ? (
+              <> · 旧引用 {r.meta.refs.map((x) => '[' + String(x).padStart(3, '0') + ']').join(' ')}</>
+            ) : null}
+          </div>
+        )}
+        {r.meta.files?.map((path) => (
+          <small className="tag" key={path}>
+            {path}
+          </small>
+        ))}
+        {r.kind === 'answer' || r.kind === 'archive' ? (
+          <Suspense fallback={<div className="plain">{full || r.body}</div>}>
+            <Markdown value={full || r.body} />
+          </Suspense>
+        ) : (
+          <div className="plain">
+            {r.kind === 'error' && <TriangleAlert size={15} />} {full || r.body}
+          </div>
+        )}
+        {!!r.clipped && !full && (
+          <button
+            className="text-link"
+            onClick={() =>
+              void call<Message>('full', { id: r.id })
+                .then((x) => expand(x.body))
+                .catch(fail)
+            }
+          >
+            展开完整记录
+          </button>
+        )}
+        {r.meta.warnings?.map((x, i) => (
+          <div key={i} className="warning">
+            {x}
+          </div>
+        ))}
+        {approvals.map((a, i) =>
+          a.status === 'pending' ? (
+            <button key={a.id} className="approval" onClick={() => modal({ type: 'review', key: a.id })}>
+              <CheckCheck size={16} />
+              查看修改建议 {approvals.length > 1 ? i + 1 : ''}
+              <ChevronRight size={15} />
+            </button>
+          ) : (
+            <div className="receipt" key={a.id}>
+              <Check size={13} />
+              {a.result}
+            </div>
+          ),
+        )}
+      </div>
+    </article>
+  )
+}
+
+// Only this small subtree subscribes to partial replies. In particular, typing
+// and streaming do not rerender the 40 archived Markdown documents.
+function Live({ job }: { job: Job }) {
+  const { t } = useLab()
+  const [parts, set] = useState(job.live)
+  useEffect(() => set(job.live), [job.live])
+  useEffect(() => {
+    const release = listenEngine(({ event, payload: p }) => {
+      if (event === 'draft' && p.topic === job.topic && p.batch === job.batch && p.round === job.round) {
+        set((old) => ({ ...old, [p.member]: p.text }))
+      }
+    })
+    return () => {
+      void release.then((f) => f())
+    }
+  }, [job.topic, job.batch, job.round])
+  return (
+    <section className="live">
+      <div>
+        <i className="dot pulse" />
+        {job.names.join('、')} 正在讨论 {job.rounds > 1 ? ' · ' + job.round + '/' + job.rounds : ''}
+      </div>
+      {Object.entries(parts).map(([mid, text]) => (
+        <div className="plain" key={mid}>
+          <b>{t.members.find((x) => x.id === mid)?.name}</b>　{text}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+export default function Chat({
+  version,
+  preset,
+  jump,
+}: {
+  version: number
+  preset?: { s?: string; note?: boolean; file?: string; tick: number }
+  jump?: { id: number; at: number }
+}) {
+  const { t, job, fail, call, modal, toast } = useLab()
+  const [page, put] = useState<Page>()
+  const [selected, choose] = useState<number[]>([])
+  const [historic, history] = useState(false)
+  const [changed, changedBelow] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
+  const req = useRef(0)
+  const near = useRef(true)
+  const pendingJump = useRef(0)
+  const id = t.id
+  const load = (params: Record<string, unknown> = {}, toEnd = true) => {
+    const request = ++req.current
+    void rpc<Page>('messages', { topic: id, ...params })
+      .then((p) => {
+        if (req.current !== request) return
+        if (!p.messages.length && params.after) {
+          latest()
+          return
+        }
+        near.current = toEnd
+        put(p)
+      })
+      .catch(fail)
+  }
+  function latest() {
+    history(false)
+    near.current = true
+    changedBelow(false)
+    pendingJump.current = 0
+    load()
+  }
+  useEffect(() => {
+    if (!historic && near.current) load()
+    else changedBelow(true)
+  }, [version])
+  useEffect(() => {
+    if (!jump) return
+    if (list.current?.querySelector('[data-id="' + jump.id + '"]')) {
+      highlight(jump.id)
+    } else {
+      const request = ++req.current
+      void call<Page>('messages', { search: '#' + jump.id })
+        .then((p) => {
+          if (request !== req.current) return
+          if (!p.messages.length) {
+            toast('找不到此记录。')
+            return
+          }
+          near.current = false
+          history(true)
+          pendingJump.current = jump.id
+          put({ ...p, more: true })
+        })
+        .catch(fail)
+    }
+  }, [jump])
+  function highlight(n: number) {
+    const el = list.current?.querySelector('[data-id="' + n + '"]')
+    if (el) {
+      el.scrollIntoView({ block: 'center' })
+      el.classList.add('highlight')
+      setTimeout(() => el.classList.remove('highlight'), 1800)
+    }
+  }
+  useLayoutEffect(() => {
+    const box = list.current
+    if (!box || !page) return
+    if (pendingJump.current) {
+      highlight(pendingJump.current)
+      pendingJump.current = 0
+      return
+    }
+    if (near.current) box.scrollTop = box.scrollHeight
+    else if (historic) box.scrollTop = 0
+  }, [page])
+  useEffect(() => {
+    const box = list.current
+    if (!box || !page?.messages.length) return
+    const watcher = new ResizeObserver(() => {
+      if (near.current) box.scrollTop = box.scrollHeight
+    })
+    if (box.firstElementChild) watcher.observe(box.firstElementChild)
+    return () => watcher.disconnect()
+  }, [page])
+  const items = page?.messages || []
+  const empty = !!page && !items.length && !job && !historic
+  function select(n: number) {
+    choose((a) => (a.includes(n) ? a.filter((i) => i !== n) : a.length < 100 ? [...a, n] : a))
+  }
+  return (
+    <section className={'stage ' + (empty ? 'empty' : '')}>
+      {!page && <Loading />}
+      {empty ? (
+        <div className="welcome">
+          <Wave />
+          <h1>{t.focus ? t.title : '今天想探索什么？'}</h1>
+          <p>{t.focus || '与研究成员交流，或写下自己的想法。'}</p>
+        </div>
+      ) : (
+        <div
+          className="timeline"
+          ref={list}
+          onScroll={(e) => {
+            const el = e.currentTarget
+            near.current = !historic && el.scrollHeight - el.scrollTop - el.clientHeight < 65
+            if (near.current && changed) latest()
+          }}
+        >
+          <div className="stream">
+            {items.length > 0 && page?.more && (
+              <button
+                className="paging"
+                onClick={() => {
+                  history(true)
+                  load({ before: items[0].id }, false)
+                }}
+              >
+                <ArrowUp size={13} />前 40 条
+              </button>
+            )}
+            {historic && !items.length && <Blank>已到历史开头。</Blank>}
+            {items.map((r, i) => (
+              <div key={r.id}>
+                {(!i || fmtDate(r.ts) !== fmtDate(items[i - 1].ts)) && (
+                  <div className="day">{fmtDate(r.ts)}</div>
+                )}
+                <MessageView
+                  r={r}
+                  selected={selected.includes(r.id)}
+                  choose={() => select(r.id)}
+                  dragIds={selected.includes(r.id) ? selected : [r.id]}
+                />
+              </div>
+            ))}
+            {historic && items.length > 0 && (
+              <button
+                className="paging"
+                onClick={() => {
+                  load({ after: items[items.length - 1].id }, false)
+                }}
+              >
+                后 40 条<ArrowDown size={13} />
+              </button>
+            )}
+            {job && !historic && <Live job={job} key={job.batch + '-' + job.round} />}
+          </div>
+        </div>
+      )}
+      {selected.length > 0 ? (
+        <div className="selection">
+          <b>已选 {selected.length} 条</b>
+          <button
+            onClick={() => {
+              modal({ type: 'split', source: t.id, ids: selected })
+              choose([])
+            }}
+          >
+            拆为子课题
+          </button>
+          <button
+            onClick={() => {
+              modal({ type: 'card', ids: selected.slice(0, 12) })
+              choose([])
+            }}
+          >
+            记录要点
+          </button>
+          <IconButton label="取消选择" onClick={() => choose([])}>
+            <X />
+          </IconButton>
+        </div>
+      ) : (
+        (historic || changed) && (
+          <button className="selection" onClick={latest}>
+            回到最新 <ArrowDown size={14} />
+          </button>
+        )
+      )}
+      <Composer preset={preset} sent={latest} />
+    </section>
+  )
+}

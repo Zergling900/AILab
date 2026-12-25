@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "Only the local workbench can use the broker and native dialogs",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-start-dragging", "dialog:allow-open"]
+}
