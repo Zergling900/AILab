@@ -39,7 +39,8 @@ def check(key):
 
 
 if __name__ == "__main__":
-    keys = sys.argv[1:] or ["gpt", "claude", "gemini"]
-    assert set(keys) <= {"gpt", "claude", "gemini"}
+    keys = list(dict.fromkeys(sys.argv[1:]))
+    if not keys or set(keys) - {"gpt", "claude", "gemini"}:
+        sys.exit("本脚本会实际调用模型。请明确指定 gpt、claude 或 gemini 通道。")
     with ThreadPoolExecutor(3) as pool:
         sys.exit(0 if all(list(pool.map(check, keys))) else 1)
