@@ -1,0 +1,19 @@
+{
+  "schema": "adatom.theme.v1",
+  "id": "ailab3.nocturne",
+  "name": "夜航",
+  "version": "1.0.0",
+  "author": "AILab3",
+  "mode": "dark",
+  "colors": {
+    "surface": "#141D2B",
+    "quiet": "#101725",
+    "ink": "#E4EDF8",
+    "muted": "#A0B1C8",
+    "brand": "#8EC4FE",
+    "onBrand": "#0F2540",
+    "tint": "#233752"
+  },
+  "radius": 9,
+  "readingFont": "system"
+}

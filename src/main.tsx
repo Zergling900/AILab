@@ -21,7 +21,10 @@ import Chat from './Chat'
 import Dialog from './Dialog'
 import './style.css'
 import './flow.css'
+import './paper.css'
+import { AppearanceHost } from './appearance'
 
+const ThemeStudio = lazy(() => import('./ThemeStudio'))
 const MemoryDialog = lazy(() => import('./Memory'))
 const ImportDialog = lazy(() => import('./ImportDialog'))
 const Drawer = lazy(() => import('./Drawer'))
@@ -68,17 +71,6 @@ function App() {
     topic(detail)
     bump((n) => n + 1)
   }, [])
-  useEffect(() => {
-    const dark = matchMedia('(prefers-color-scheme: dark)')
-    function apply() {
-      const pref = b?.settings.theme || 'auto'
-      document.documentElement.dataset.appearance =
-        pref === 'auto' ? (dark.matches ? 'dark' : 'light') : pref
-    }
-    apply()
-    dark.addEventListener('change', apply)
-    return () => dark.removeEventListener('change', apply)
-  }, [b?.settings.theme])
   const guard = useCallback((fn: () => void) => {
     if (changes.current) {
       modal({
@@ -323,7 +315,11 @@ function App() {
             </Suspense>
           </aside>
         )}
-        {dialog?.type === 'memory' ? (
+        {dialog?.type === 'theme' ? (
+          <Suspense fallback={null}>
+            <ThemeStudio incoming={dialog.incoming} />
+          </Suspense>
+        ) : dialog?.type === 'memory' ? (
           <Suspense fallback={null}>
             <MemoryDialog key={t.id + (dialog.target || '')} member={dialog.target} />
           </Suspense>
@@ -362,6 +358,8 @@ class Guard extends React.Component<{ children: React.ReactNode }, { error: bool
 }
 createRoot(document.getElementById('root')!).render(
   <Guard>
-    <App />
+    <AppearanceHost>
+      <App />
+    </AppearanceHost>
   </Guard>,
 )

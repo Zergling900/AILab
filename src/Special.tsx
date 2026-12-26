@@ -7,7 +7,11 @@ import { useLab, listenEngine, choose, type FileRow, rpc, getError } from './api
 import { Blank, IconButton, Loading, PanelHeader, Toggle } from './bits'
 import { draw, type Dataset, type Camera } from './scene'
 
+import { useSurface, terminalStyle } from './appearance'
+
 function Pty() {
+  const { palette, shown } = useSurface()
+  const view = useRef<{ terminal: Terminal; resize: () => void } | null>(null)
   const { t, call, fail, modal } = useLab()
   const div = useRef<HTMLDivElement>(null)
   const [closed, close] = useState(false)
@@ -19,20 +23,12 @@ function Pty() {
     let running = true
     const terminal = new Terminal({
       fontFamily: '"SF Mono", Menlo, monospace',
-      fontSize: 12,
+      fontSize: shown.editorSize,
+      minimumContrastRatio: 4.5,
       lineHeight: 1.28,
       scrollback: 2500,
       cursorBlink: true,
-      theme: {
-        background: '#141922',
-        foreground: '#e6e8f2',
-        cursor: '#9aaaff',
-        selectionBackground: '#454f7c',
-        black: '#192130',
-        blue: '#849eff',
-        green: '#7bd6bf',
-        brightBlack: '#909ab2',
-      },
+      theme: terminalStyle(palette),
     })
     const fit = new FitAddon()
     terminal.loadAddon(fit)
@@ -89,23 +85,35 @@ function Pty() {
     }
     void begin().catch((e) => report(getError(e)))
     let handle = 0
-    const ro = new ResizeObserver(() => {
+    const resize = () => {
       clearTimeout(handle)
       handle = window.setTimeout(() => {
         if (!running || closed) return
         fit.fit()
         if (own) send({ cols: terminal.cols, rows: terminal.rows })
       }, 100)
-    })
+    }
+    view.current = { terminal, resize }
+    const ro = new ResizeObserver(resize)
     ro.observe(div.current)
     return () => {
       running = false
       clearTimeout(handle)
       release?.()
       ro.disconnect()
+      view.current = null
       terminal.dispose()
     }
   }, [session, t.id])
+  useEffect(() => {
+    const v = view.current
+    if (!v) return
+    v.terminal.options.theme = terminalStyle(palette)
+    if (v.terminal.options.fontSize !== shown.editorSize) {
+      v.terminal.options.fontSize = shown.editorSize
+      v.resize()
+    }
+  }, [palette, shown.editorSize])
   return (
     <>
       <PanelHeader

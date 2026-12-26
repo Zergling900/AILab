@@ -1,0 +1,19 @@
+{
+  "schema": "adatom.theme.v1",
+  "id": "ailab3.orchid",
+  "name": "紫砚",
+  "version": "1.0.0",
+  "author": "AILab3",
+  "mode": "dark",
+  "colors": {
+    "surface": "#211D2B",
+    "quiet": "#191621",
+    "ink": "#F1EBF5",
+    "muted": "#BCADCA",
+    "brand": "#D9ADEE",
+    "onBrand": "#291832",
+    "tint": "#3B2E47"
+  },
+  "radius": 6,
+  "readingFont": "serif"
+}

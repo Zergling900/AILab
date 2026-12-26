@@ -209,7 +209,18 @@ class Store:
             "quotaLimit": 0,
             "selected": "",
         }
-        d.update({r["key"]: json.loads(r["value"]) for r in self.all("SELECT * FROM preferences")})
+        # Appearance plugins are loaded on demand, never with each conversation refresh.
+        for row in self.all("SELECT * FROM preferences WHERE key!='appearance'"):
+            try:
+                value = json.loads(row["value"])
+            except (ValueError, RecursionError):
+                if row["key"] == "theme":
+                    continue
+                raise
+            if row["key"] != "theme" or (
+                isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9.-]{0,63}", value)
+            ):
+                d[row["key"]] = value
         return d
 
     def topic(self, tid):

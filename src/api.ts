@@ -175,7 +175,7 @@ export interface Job {
 export interface Settings {
   daily: number
   context: number
-  theme: 'auto' | 'light' | 'dark'
+  theme: string
   session: boolean
   selected: string
   quotaLimit: number
@@ -216,6 +216,7 @@ export type Panel =
   | 'review'
   | 'search'
 export type Modal = (
+  | { type: 'theme'; incoming?: import('./appearance').Palette }
   | { type: 'import' }
   | { type: 'memory' }
   | {

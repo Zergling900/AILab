@@ -21,14 +21,19 @@
   --attention: #fff4e4;
   --shade: 0 1px 3px #22355c0b, 0 8px 30px #22355c0d;
   --popup: 0 2px 7px #1325400c, 0 14px 42px #11234b1c;
+  --sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
   --mono: 'SF Mono', Menlo, monospace;
+  --read-font: var(--sans);
+  --read-size: 16px;
+  --code-size: 13px;
+  --corner: 9px;
+  --focus: var(--blue);
+  --on-brand: #fff;
+  --orbit-ink: var(--blue);
+  --orbit-shade: var(--blue);
   --wide: 792px;
   color-scheme: light;
-  font:
-    14px/1.55 -apple-system,
-    BlinkMacSystemFont,
-    'PingFang SC',
-    sans-serif;
+  font: 14px/1.55 var(--sans);
   color: var(--text);
   background: var(--surface);
   -webkit-font-smoothing: antialiased;
@@ -115,7 +120,7 @@ input,
 select {
   background: var(--surface);
   border: 1px solid var(--outline);
-  border-radius: 8px;
+  border-radius: var(--corner);
   padding: 8px 10px;
   width: 100%;
   min-width: 0;
@@ -129,7 +134,7 @@ select {
 input::placeholder,
 textarea::placeholder {
   color: var(--hint);
-  opacity: 0.92;
+  opacity: 1;
 }
 textarea:focus,
 input:focus,
@@ -154,7 +159,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border-radius: 7px;
+  border-radius: min(9px, var(--corner));
   text-align: left;
   font-weight: 450;
 }
@@ -278,7 +283,7 @@ button.icon-btn:hover:not(:disabled) {
   top: 5px;
 }
 .dot.pending {
-  background: #efa44d;
+  background: var(--notice);
 }
 .dot.pulse {
   animation: pulse 1.5s ease-in-out infinite;
@@ -344,9 +349,9 @@ button.text-link:not(:disabled):hover {
   bottom: 27px;
   left: 50%;
   transform: translateX(-50%);
-  background: #283246f5;
-  color: white;
-  border-radius: 12px;
+  background: var(--ink);
+  color: var(--surface);
+  border-radius: calc(var(--corner) + 3px);
   font-size: 13px;
   padding: 10px 17px;
   box-shadow: var(--popup);
@@ -417,7 +422,7 @@ button.text-link:not(:disabled):hover {
   box-shadow: 0 1px 3px #152d5610;
   border: 1px solid var(--stroke);
   color: var(--text);
-  border-radius: 9px;
+  border-radius: var(--corner);
 }
 .brand .icon-btn svg {
   width: 18px;
@@ -427,7 +432,7 @@ button.text-link:not(:disabled):hover {
   flex: none;
   gap: 9px;
   justify-content: flex-start;
-  border-radius: 9px;
+  border-radius: var(--corner);
   background: var(--hover);
   height: 34px;
   padding: 0 11px;
@@ -461,7 +466,7 @@ button.text-link:not(:disabled):hover {
   position: relative;
   margin-bottom: 2px;
   color: var(--muted);
-  border-radius: 9px;
+  border-radius: var(--corner);
   padding: 0 6px;
   cursor: grab;
 }
@@ -512,7 +517,7 @@ button.topic-name:not(:disabled):hover {
   justify-content: center;
   gap: 4px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: calc(var(--corner) + 1px);
   color: var(--muted);
   font-size: 12px;
   opacity: 0;
@@ -553,7 +558,7 @@ button.topic-name:not(:disabled):hover {
   gap: 10px;
   padding: 0 10px;
   font-size: 13.5px;
-  border-radius: 9px;
+  border-radius: var(--corner);
 }
 .tools svg,
 .sidebar footer svg {
@@ -635,7 +640,7 @@ button.topic-name:not(:disabled):hover {
   background: var(--tint);
   color: var(--blue);
   padding: 5px 9px;
-  border-radius: 8px;
+  border-radius: var(--corner);
   white-space: nowrap;
   font-size: 12px;
 }
@@ -656,8 +661,8 @@ button.topic-name:not(:disabled):hover {
   font:
     660 15px/1 -apple-system,
     sans-serif;
-  background: #e4eafb;
-  color: #435d8a;
+  background: var(--tint);
+  color: var(--blue);
 }
 .badge.small {
   width: 23px;
@@ -666,24 +671,20 @@ button.topic-name:not(:disabled):hover {
   border-radius: 50%;
 }
 .badge.gpt {
-  color: #087860;
-  background: #d5f2e9;
+  color: var(--tone-jade, var(--blue));
 }
 .badge.gemini {
-  color: #5261d6;
-  background: #e3e6ff;
+  color: var(--tone-iris, var(--blue));
 }
 .badge.claude {
-  color: #bb522f;
-  background: #ffe1d2;
+  color: var(--tone-rust, var(--blue));
   font-size: 20px;
 }
 .badge.small.claude {
   font-size: 16px;
 }
 .badge.deepseek {
-  color: #285eba;
-  background: #dcebff;
+  color: var(--tone-ocean, var(--blue));
 }
 .faces .badge {
   margin-left: -5px;
@@ -752,7 +753,7 @@ button.topic-name:not(:disabled):hover {
   width: min(calc(100% - 72px), 724px);
 }
 .composer {
-  border-radius: 20px;
+  border-radius: calc(var(--corner) + 8px);
   border: 1px solid var(--outline);
   box-shadow: var(--shade);
   background: var(--surface);
@@ -760,9 +761,9 @@ button.topic-name:not(:disabled):hover {
   position: relative;
 }
 .composer:focus-within {
-  border-color: #829fed;
+  border-color: var(--focus);
   box-shadow:
-    0 0 0 3px #7494f317,
+    0 0 0 3px color-mix(in srgb, var(--blue) 9%, transparent),
     var(--shade);
 }
 .composer textarea {
@@ -773,7 +774,7 @@ button.topic-name:not(:disabled):hover {
   line-height: 1.65;
   box-shadow: none;
   background: none;
-  font-size: 15.5px;
+  font-size: var(--read-size);
   padding: 0 6px;
   border: 0;
   border-radius: 2px;
@@ -822,7 +823,7 @@ button.topic-name:not(:disabled):hover {
   color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
-  border-radius: 9px;
+  border-radius: var(--corner);
 }
 .who {
   background: var(--wash);
@@ -847,7 +848,7 @@ button.send:hover:not(:disabled),
 .primary,
 button.primary:hover:not(:disabled) {
   background: var(--accent);
-  color: white;
+  color: var(--on-brand);
 }
 button.send {
   border-radius: 50%;
@@ -882,7 +883,7 @@ button.send.stop svg {
   min-width: 160px;
   border: 1px solid var(--stroke);
   background: var(--surface);
-  border-radius: 13px;
+  border-radius: calc(var(--corner) + 4px);
   padding: 6px;
   box-shadow: var(--popup);
   color: var(--text);
@@ -969,7 +970,7 @@ button.send.stop svg {
   padding: 12px 10px 14px;
   position: relative;
   margin: 2px -10px 10px;
-  border-radius: 13px;
+  border-radius: calc(var(--corner) + 4px);
 }
 .message-main {
   flex: 1;
@@ -1048,7 +1049,7 @@ button.send.stop svg {
 }
 .message.chosen .drag-message {
   background: var(--accent);
-  color: white;
+  color: var(--on-brand);
 }
 .message.mine .badge {
   color: var(--blue);
@@ -1059,7 +1060,7 @@ button.send.stop svg {
   display: table;
   background: var(--wash);
   padding: 8px 14px;
-  border-radius: 3px 14px 14px 14px;
+  border-radius: 3px calc(var(--corner) + 5px) calc(var(--corner) + 5px);
   max-width: 100%;
   margin-top: 4px;
 }
@@ -1073,7 +1074,7 @@ button.send.stop svg {
 }
 .warning {
   background: var(--attention);
-  border-radius: 9px;
+  border-radius: var(--corner);
   margin-top: 9px;
   word-break: break-word;
   padding: 10px 12px;
@@ -1088,7 +1089,7 @@ button.send.stop svg {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
-  border-radius: 8px;
+  border-radius: var(--corner);
   white-space: pre-line;
   padding: 7px 10px;
   overflow-wrap: anywhere;
@@ -1123,7 +1124,7 @@ button.send.stop svg {
   color: var(--blue);
 }
 .tag.evidence {
-  background: #35c2921c;
+  background: var(--wash);
   color: var(--ok);
 }
 .tag.risk,
@@ -1179,10 +1180,10 @@ button.send.stop svg {
 }
 .markdown pre,
 .diff {
-  font: 12.5px/1.72 var(--mono);
+  font: var(--code-size)/1.72 var(--mono);
   overflow: auto;
   max-height: 440px;
-  border-radius: 10px;
+  border-radius: calc(var(--corner) + 1px);
   padding: 13px 16px;
   background: var(--wash);
   margin: 10px 0;
@@ -1254,7 +1255,7 @@ button.send.stop svg {
   font-weight: 470;
   color: var(--blue);
   padding: 6px 12px;
-  border-radius: 13px;
+  border-radius: calc(var(--corner) + 4px);
 }
 .paging {
   margin: 4px auto;
@@ -1359,7 +1360,7 @@ button.send.stop svg {
   padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--stroke);
-  border-radius: 13px;
+  border-radius: calc(var(--corner) + 4px);
   margin: 0 0 10px;
 }
 .tool-card p,
@@ -1441,7 +1442,7 @@ button.pin-row,
   min-height: 40px;
   align-items: center;
   padding: 9px 8px;
-  border-radius: 8px;
+  border-radius: var(--corner);
   text-align: left;
   justify-content: flex-start;
   overflow-wrap: anywhere;
@@ -1510,13 +1511,13 @@ button.pin-row svg {
   border: 1px solid var(--stroke);
   padding: 3px;
   background: var(--hover);
-  border-radius: 10px;
+  border-radius: calc(var(--corner) + 1px);
 }
 .segments button {
   font-size: 12.5px;
   flex: 1;
   min-height: 26px;
-  border-radius: 7px;
+  border-radius: min(9px, var(--corner));
 }
 .segments button.on {
   background: var(--surface);
@@ -1550,15 +1551,18 @@ button.pin-row svg {
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 4px #0002;
 }
 .toggle[aria-checked='true'] i {
   background: var(--accent);
   justify-content: flex-end;
 }
+.toggle[aria-checked='true'] i:before {
+  background: var(--on-brand);
+}
 .toggle i svg {
-  color: white;
+  color: var(--on-brand);
   position: absolute;
   left: 3px;
 }
@@ -1648,7 +1652,7 @@ textarea.editor {
   border: 0;
   padding: 16px 15px;
   flex: 1;
-  font: 13px/1.7 var(--mono);
+  font: var(--code-size)/1.7 var(--mono);
   border-radius: 0;
   min-height: 0;
   box-shadow: none;
@@ -1658,7 +1662,7 @@ textarea.editor {
   flex: 1;
   min-height: 0;
   padding: 9px 7px 5px 9px;
-  background: #141922;
+  background: var(--bar);
   overflow: hidden;
 }
 .pad {
@@ -1697,7 +1701,7 @@ textarea.editor {
   bottom: 10px;
   background: #192540d6;
   border: 1px solid #647ea559;
-  border-radius: 9px;
+  border-radius: var(--corner);
 }
 .zoom button.icon-btn,
 .zoom button.icon-btn:hover:not(:disabled) {
@@ -1721,7 +1725,7 @@ dialog {
   overflow: hidden;
   width: min(460px, 86vw);
   max-height: 88vh;
-  border-radius: 19px;
+  border-radius: calc(var(--corner) + 9px);
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--stroke);
@@ -1789,7 +1793,7 @@ dialog footer {
   width: 100%;
   padding: 14px;
   border: 1px solid var(--outline);
-  border-radius: 12px;
+  border-radius: calc(var(--corner) + 3px);
   justify-content: flex-start;
   gap: 13px;
   font-size: 14px;
@@ -1812,7 +1816,7 @@ dialog footer {
   font-weight: 530;
   font-size: 13px;
   line-height: 20px;
-  border-radius: 9px;
+  border-radius: var(--corner);
   white-space: nowrap;
 }
 .secondary {
@@ -1831,11 +1835,11 @@ dialog footer {
   box-decoration-break: clone;
 }
 .addition {
-  background: #3ccb7730;
+  background: var(--wash);
   color: var(--ok);
 }
 .removal {
-  background: #fa666625;
+  background: var(--wash);
   color: var(--danger);
   text-decoration: line-through;
 }
@@ -1964,7 +1968,7 @@ dialog footer {
   background: var(--surface);
   box-shadow: var(--popup);
   border: 1px solid var(--selection);
-  border-radius: 10px;
+  border-radius: calc(var(--corner) + 1px);
   white-space: nowrap;
   max-width: 300px;
   overflow: hidden;

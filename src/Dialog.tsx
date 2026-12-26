@@ -57,7 +57,11 @@ function ChangeView({ item }: { item: FullAction }) {
     </section>
   )
 }
-export default function Dialog({ value: v }: { value: Exclude<Modal, { type: 'import' | 'memory' }> }) {
+export default function Dialog({
+  value: v,
+}: {
+  value: Exclude<Modal, { type: 'import' | 'memory' | 'theme' }>
+}) {
   const { b, t, tid, call, modal, change, go, toast, open } = useLab()
   const [name, setName] = useState(v.type === 'edit' && (!v.target || v.target === tid) ? t.title : '')
   const [body, setBody] = useState(

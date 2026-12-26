@@ -1,0 +1,230 @@
+/* Reading sizes never enlarge the window chrome. */
+::selection {
+  color: var(--on-brand);
+  background: var(--blue);
+}
+:root {
+  --shade: 0 1px 3px #15283d08, 0 6px 26px #15283d0b;
+}
+.sidebar .section-label {
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+}
+.sidebar .topic-row.selected::after {
+  content: '';
+  position: absolute;
+  inset: 9px auto 9px 0;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--blue);
+}
+.sidebar .searchbox {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--stroke);
+}
+.sidebar .searchbox:hover:not(:disabled) {
+  background: var(--tint);
+}
+.sidebar .brand b {
+  letter-spacing: -0.03em;
+}
+.sidebar .tools button:has(svg) > svg:first-child {
+  color: var(--muted);
+}
+.appear-row {
+  display: flex;
+  width: 100%;
+  gap: 11px;
+  padding: 11px 12px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: var(--corner);
+}
+.appear-row > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.appear-row small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.appear-row svg {
+  width: 16px;
+  color: var(--muted);
+}
+.swatch {
+  display: flex;
+  flex: none;
+  width: 33px;
+  height: 33px;
+  overflow: hidden;
+  border-radius: min(var(--corner), 10px);
+  box-shadow: 0 0 0 1px var(--outline);
+}
+.swatch i {
+  width: 33.34%;
+  background: var(--canvas);
+}
+.swatch i:nth-child(2) {
+  background: var(--tint);
+}
+.swatch i:last-child {
+  background: var(--blue);
+}
+
+.message-main > .markdown,
+.message-main > .plain:not(.message.error *, .message.skip *),
+.live .plain {
+  font-family: var(--read-font);
+  font-size: var(--read-size);
+  line-height: 1.78;
+}
+.message-main .markdown :is(h1, h2, h3, h4) {
+  text-wrap: pretty;
+}
+.markdown :is(.text-link, a) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, var(--blue) 38%, transparent);
+}
+.markdown pre {
+  border: 1px solid var(--stroke);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.markdown blockquote {
+  border-inline-start-color: var(--focus);
+}
+.markdown .katex-display {
+  padding-block: 0.25em;
+}
+.composer .send {
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.composer .send:disabled {
+  box-shadow: none;
+}
+svg.contours {
+  display: block;
+  width: 100%;
+  height: auto;
+  stroke-width: 1;
+  pointer-events: none;
+}
+.guide .message-head {
+  padding: 4px 0 7px;
+  border-bottom: 1px solid var(--outline);
+}
+.guide .message-head > strong {
+  font-size: 12px;
+  letter-spacing: 0.11em;
+  color: var(--blue);
+}
+.guide .message-head :is(time, .number-label) {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.folio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 86px;
+  padding-block: 5px;
+}
+.folio h1 {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--read-font);
+  font-size: clamp(23px, 3.8cqi, 31px);
+  font-weight: 630;
+  line-height: 1.33;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+.folio .contours {
+  width: min(36%, 258px);
+}
+.guide .markdown > p {
+  margin: 0;
+  padding: 6px 0;
+  color: var(--muted);
+  font: 13px/1.7 var(--sans);
+}
+.guide .markdown > p:has(> strong:first-child),
+.guide .markdown > p:has(.source-jump) {
+  border-block-start: 1px solid var(--stroke);
+  padding: 13px 0;
+  color: var(--ink);
+  font: inherit;
+}
+.guide .markdown > p:has(> strong:first-child) + p:not(:has(> strong:first-child, .source-jump)) {
+  border-top: 1px solid var(--stroke);
+  padding-top: 14px;
+}
+.guide .source-jump {
+  font-weight: 520;
+  padding: 0;
+}
+.front-page .stream {
+  padding-top: 18px;
+}
+.front-page .paging {
+  margin: 0 0 0 auto;
+  font-size: 12px;
+  color: var(--muted);
+  padding-right: 5px;
+}
+.front-page .guide {
+  margin-top: 4px;
+  padding-top: 3px;
+}
+@container (max-width: 570px) {
+  .folio .contours {
+    width: 30%;
+  }
+  .folio {
+    min-height: 72px;
+  }
+  .guide .markdown > p:has(> strong:first-child) {
+    padding: 10px 0;
+  }
+}
+@container (max-width: 390px) {
+  .folio .contours {
+    display: none;
+  }
+  .folio h1 {
+    font-size: 21px;
+  }
+}
+@media (max-height: 700px) {
+  .front-page .stream {
+    padding-top: 6px;
+  }
+  .front-page .folio {
+    min-height: 68px;
+  }
+  .front-page .folio .contours {
+    max-width: 180px;
+  }
+  .front-page .guide .markdown > p {
+    padding-block: 7px;
+  }
+  .composer textarea {
+    min-height: 42px;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --stroke: var(--muted) !important;
+    --outline: var(--muted) !important ;
+  }
+  button:focus-visible {
+    outline-width: 3px;
+  }
+}

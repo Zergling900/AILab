@@ -1,0 +1,19 @@
+{
+  "schema": "adatom.theme.v1",
+  "id": "ailab3.cobalt",
+  "name": "群青",
+  "version": "1.0.0",
+  "author": "AILab3",
+  "mode": "light",
+  "colors": {
+    "surface": "#FDFDFE",
+    "quiet": "#F2F4F9",
+    "ink": "#1B273F",
+    "muted": "#54627A",
+    "brand": "#304FB6",
+    "onBrand": "#FFFFFF",
+    "tint": "#E3EAFC"
+  },
+  "radius": 9,
+  "readingFont": "system"
+}

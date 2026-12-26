@@ -2,7 +2,7 @@
 
 import json
 import re
-from pathlib import Path
+from . import themes
 from .store import encode, clean
 
 
@@ -53,16 +53,11 @@ def discover(base):
 
 
 def inspect_file(raw):
-    path = Path(raw)
-    if (
-        not path.is_absolute()
-        or not path.is_file()
-        or path.is_symlink()
-        or path.stat().st_size > 128000
-        or path.suffix.lower() != ".json"
-    ):
-        raise ValueError("请选择小于 128 KB 的 JSON 插件文件。")
-    return check(json.loads(path.read_bytes()))
+    data = themes.file_bytes(raw, limit=128000)
+    item = json.loads(data)
+    if isinstance(item, dict) and "schema" in item:
+        return themes.parse(data)
+    return check(item)
 
 
 def install(base, manifest):

@@ -29,6 +29,7 @@ import {
 } from './api'
 import { IconButton, Badge, Wave, Loading, Blank } from './bits'
 import Composer from './Composer'
+import { Contours } from './Contours'
 const Markdown = lazy(() => import('./Markdown'))
 
 function MessageView({
@@ -92,7 +93,7 @@ function MessageView({
       >
         {selected ? <Check size={14} /> : <GripVertical size={16} />}
       </div>
-      <Badge name={r.author} provider={r.meta.provider} />
+      {r.kind !== 'guide' && <Badge name={r.author} provider={r.meta.provider} />}
       <div className="message-main">
         <div className="message-head">
           <strong>{r.author}</strong>
@@ -130,7 +131,7 @@ function MessageView({
           >
             #{r.id}
           </button>
-          <time title={fmtDate(r.ts)}>{fmtTime(r.ts)}</time>
+          <time title={fmtDate(r.ts)}>{r.kind === 'guide' ? fmtDate(r.ts) : fmtTime(r.ts)}</time>
           {!!r.pinned && <Pin size={12} className="accent" />}
           <div className="fill" />
           <div className="row-actions">
@@ -259,6 +260,12 @@ function MessageView({
             {path}
           </small>
         ))}
+        {r.kind === 'guide' && (
+          <header className="folio">
+            <h1>{r.topic_title || t.title}</h1>
+            <Contours seed={r.topic_title || t.title} />
+          </header>
+        )}
         {asMarkdown ? (
           <Suspense fallback={<div className="plain">{full || r.body}</div>}>
             <Markdown value={full || r.body} />
@@ -475,6 +482,8 @@ export default function Chat({
       setTimeout(() => el.classList.remove('highlight'), 1800)
     }
   }
+  const items = page?.messages || []
+  const frontPage = !historic && items.length === 1 && items[0].kind === 'guide'
   useLayoutEffect(() => {
     const box = list.current
     if (!box || !page) return
@@ -483,19 +492,18 @@ export default function Chat({
       pendingJump.current = 0
       return
     }
-    if (near.current) box.scrollTop = box.scrollHeight
+    if (near.current) box.scrollTop = frontPage ? 0 : box.scrollHeight
     else if (historic) box.scrollTop = 0
   }, [page])
   useEffect(() => {
     const box = list.current
     if (!box || !page?.messages.length) return
     const watcher = new ResizeObserver(() => {
-      if (near.current) box.scrollTop = box.scrollHeight
+      if (near.current) box.scrollTop = frontPage ? 0 : box.scrollHeight
     })
     if (box.firstElementChild) watcher.observe(box.firstElementChild)
     return () => watcher.disconnect()
   }, [page])
-  const items = page?.messages || []
   const source =
     historic && items.length === 1 && ['user', 'answer', 'archive'].includes(items[0].kind)
       ? items[0]
@@ -516,11 +524,13 @@ export default function Chat({
         </div>
       ) : (
         <div
-          className="timeline"
+          className={'timeline' + (frontPage ? ' front-page' : '')}
           ref={list}
           onScroll={(e) => {
             const el = e.currentTarget
-            near.current = !historic && el.scrollHeight - el.scrollTop - el.clientHeight < 65
+            near.current =
+              !historic &&
+              (frontPage ? el.scrollTop < 4 : el.scrollHeight - el.scrollTop - el.clientHeight < 65)
             if (near.current && changed) latest()
           }}
         >
@@ -551,9 +561,10 @@ export default function Chat({
               ))
               return (
                 <div key={rows[0].id}>
-                  {(!i || fmtDate(rows[0].ts) !== fmtDate(groups[i - 1].rows[0].ts)) && (
-                    <div className="day">{fmtDate(rows[0].ts)}</div>
-                  )}
+                  {rows[0].kind !== 'guide' &&
+                    (!i || fmtDate(rows[0].ts) !== fmtDate(groups[i - 1].rows[0].ts)) && (
+                      <div className="day">{fmtDate(rows[0].ts)}</div>
+                    )}
                   {folded && !rows.some((r) => selected.includes(r.id)) ? (
                     <Opinions
                       rows={rows}

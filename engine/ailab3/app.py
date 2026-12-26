@@ -5,7 +5,7 @@ import subprocess
 from urllib.parse import urlsplit
 import sys
 import threading
-from . import intake, knowledge, legacy, memory, plugins, providers, scope, work
+from . import intake, knowledge, legacy, memory, plugins, providers, scope, themes, work
 from .store import Store
 from .terminal import Terms
 from .chat import Chat
@@ -73,6 +73,14 @@ class App:
                 return legacy.import_legacy(d, p["path"], p["fingerprint"])
         if method == "plugin.preview":
             return plugins.inspect_file(p["path"])
+        if method == "theme.catalog":
+            return themes.catalog(d)
+        if method == "theme.preview":
+            return themes.parse(themes.file_bytes(p["path"]) if "path" in p else p.get("text"))
+        if method == "theme.save":
+            return themes.save(d, p.get("draft"), p.get("revision"))
+        if method == "theme.export":
+            return themes.export(p.get("directory"), p.get("manifest"))
         if method == "plugin.install":
             return plugins.install(d.base, p["manifest"])
         if method == "web.open":

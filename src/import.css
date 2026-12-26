@@ -21,7 +21,7 @@ dialog.intake {
   gap: 12px;
   padding: 15px;
   border: 1px solid var(--outline);
-  border-radius: 13px;
+  border-radius: calc(var(--corner) + 4px);
   font-weight: 550;
 }
 .intake-pick button:hover:not(:disabled) {
@@ -55,7 +55,7 @@ dialog.intake {
   display: block;
   line-height: 1.65;
   padding: 12px 13px;
-  border-radius: 12px;
+  border-radius: calc(var(--corner) + 3px);
   resize: vertical;
   max-height: 36vh;
   margin: 0 0 8px;
@@ -70,7 +70,7 @@ dialog.intake {
 .intake .intake-existing,
 .intake-link {
   padding: 9px 11px;
-  border-radius: 9px;
+  border-radius: var(--corner);
   background: var(--tint);
   color: var(--blue);
   font-size: 13px;
@@ -96,7 +96,7 @@ dialog.intake {
 .intake-excerpt {
   padding: 12px 14px;
   background: var(--wash);
-  border-radius: 11px;
+  border-radius: calc(var(--corner) + 2px);
   margin-top: 8px;
 }
 .intake-excerpt summary {
@@ -148,7 +148,7 @@ dialog.intake {
   overflow: auto;
   max-height: 36vh;
   border: 1px solid var(--stroke);
-  border-radius: 11px;
+  border-radius: calc(var(--corner) + 2px);
   padding: 5px;
 }
 .intake-list label {
@@ -157,7 +157,7 @@ dialog.intake {
   align-items: center;
   padding: 10px;
   margin: 0;
-  border-radius: 7px;
+  border-radius: min(var(--corner), 7px);
   cursor: pointer;
   line-height: 1.5;
 }

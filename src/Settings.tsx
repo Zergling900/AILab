@@ -3,6 +3,7 @@ import { version as appVersion } from '../package.json'
 import { ChevronRight, FolderOpen, RefreshCw, Plus, RotateCcw, Import, Gauge } from 'lucide-react'
 import { fmtTime, fmtDate, type Member, type Provider, number, useLab } from './api'
 import { Badge, Blank, IconButton, Toggle } from './bits'
+import { useSurface } from './appearance'
 
 export function Members() {
   const { t, b, change, call, toast, fail, sync, modal, open } = useLab()
@@ -54,7 +55,11 @@ export function Members() {
           )}
           <label>
             名称
-            <input value={editing.name} onChange={(e) => edit({ name: e.target.value })} maxLength={32} />
+            <input
+              value={editing.name}
+              onChange={(e) => edit({ name: e.target.value })}
+              maxLength={32}
+            />
           </label>
           <label>
             模型
@@ -375,18 +380,27 @@ function ValueField({
 }
 export function General() {
   const { b, call, change, fail, open, modal } = useLab()
+  const { palette, shown } = useSurface()
   const save = (key: string, value: string | boolean) =>
     void change('settings', { key, value }).catch(fail)
   return (
     <>
-      <div className="subhead">外观</div>
-      <div className="segments">
-        {Object.entries({ auto: '跟随系统', light: '浅色', dark: '深色' }).map(([k, v]) => (
-          <button key={k} className={b.settings.theme === k ? 'on' : ''} onClick={() => save('theme', k)}>
-            {v}
-          </button>
-        ))}
-      </div>
+      <button className="appear-row" onClick={() => modal({ type: 'theme' })}>
+        <span className="swatch" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>
+          外观与主题
+          <small>
+            {shown.current === 'auto' ? '跟随系统 · ' : ''}
+            {palette.name} · 正文 {shown.readingSize} px
+          </small>
+        </span>
+        <div className="fill" />
+        <ChevronRight size={16} />
+      </button>
       <div className="subhead">上下文</div>
       <button className="list-btn" onClick={() => modal({ type: 'memory' })}>
         个人说明

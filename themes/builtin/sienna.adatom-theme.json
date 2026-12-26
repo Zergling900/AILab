@@ -1,0 +1,19 @@
+{
+  "schema": "adatom.theme.v1",
+  "id": "ailab3.sienna",
+  "name": "赤陶",
+  "version": "1.0.0",
+  "author": "AILab3",
+  "mode": "light",
+  "colors": {
+    "surface": "#FFFCF5",
+    "quiet": "#F6F1E6",
+    "ink": "#322923",
+    "muted": "#695C50",
+    "brand": "#964325",
+    "onBrand": "#FFFCF5",
+    "tint": "#F6E5D8"
+  },
+  "radius": 6,
+  "readingFont": "serif"
+}

@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Check, ChevronRight, Circle, History, Pencil, Pin, Plus } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Check,
+  ChevronRight,
+  Circle,
+  History,
+  Palette,
+  Pencil,
+  Pin,
+  Plus,
+} from 'lucide-react'
 import {
   useLab,
   type Panel,
@@ -392,7 +402,13 @@ function Extensions() {
     try {
       const p = await choose(false, false, ['json'])
       if (typeof p !== 'string') return
-      const manifest = await call<Extension>('plugin.preview', { path: p })
+      const manifest = await call<Extension | import('./appearance').Palette>('plugin.preview', {
+        path: p,
+      })
+      if ('schema' in manifest) {
+        modal({ type: 'theme', incoming: manifest })
+        return
+      }
       const current = b.plugins.find((x) => x.id === manifest.id)
       modal({
         type: 'confirm',
@@ -420,6 +436,10 @@ function Extensions() {
         安装本地扩展
       </button>
       <p className="muted">扩展只在您选择时使用。对话模板会先填入输入框。</p>
+      <button className="list-btn" onClick={() => modal({ type: 'theme' })}>
+        <Palette size={16} /> 视觉主题 <div className="fill" />
+        <ChevronRight size={15} />
+      </button>
       {b.plugins.map((x) => (
         <div className="tool-card" key={x.id}>
           <div className="line">

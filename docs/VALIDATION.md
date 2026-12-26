@@ -1,5 +1,19 @@
 # 验证记录
 
+## 0.5.0 工作台外观与通用主题
+
+- 128 个引擎测试和 53 个界面测试。主题用例包括明暗切换、旧偏好、取消、同编号替换、只读预览、调色和粘贴、重载冲突、重启、损坏文件、符号链接、容量限制与导出防覆盖。终端组件测试用替身检查原实例保留，另有打包引擎的实际 PTY 重连测试。
+- 在临时工作区中，用打包的引擎、Adatom 的 `src/themes.ts` 与两边的公开示例做双向检查。六份 AILab3 文件和两份 Adatom 指南样例共八份，比较所有清单字段、安装后取回的主题、实际输出的七个颜色变量与圆角。两边的字号偏好保持独立。没有启动模型或连接用户的文献库。
+- 在独立标识的 macOS 测试窗口，以合成资料检查研究导航、夜间预览、原生文件导入与导出。导入 Adatom「靛蓝」，预览、导出、应用并退出。再读偏好并用 Adatom 的 `scripts/check-theme.mjs` 验证这个导出文件，内容与源文件一致。
+- 一组高饱和度测试颜色的十组原始对比度都大于 5，但中间色可能低至约 3.25。现在辅助背景会复核文字对比度，必要时使用原有底色。
+
+```sh
+python3 scripts/check_theme.py themes/builtin/*.json themes/examples/*.json
+python3 scripts/check_appearance.py --engine src-tauri/target/release/bundle/macos/AILab3.app/Contents/Resources/engine/ailab3-engine
+# 可选。仅指向可信的本地 Adatom 仓库，需要 Node.js 24
+python3 scripts/check_appearance.py --adatom ../Adatom
+```
+
 ## 0.4.0 以对话为主的协作
 
 - 114 个引擎测试和 38 个界面测试通过。覆盖导航分页、合并来源的检索、分离后的访问边界、文件定位与符号链接拒绝。导航和合并都不需要模型调用。

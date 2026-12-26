@@ -24,7 +24,7 @@
   gap: 5px;
   color: var(--muted);
   font-size: 13px;
-  border-radius: 8px;
+  border-radius: var(--corner);
   white-space: nowrap;
 }
 .progress-link.active,
@@ -78,7 +78,7 @@
   align-items: center;
   gap: 7px;
   padding: 5px 8px;
-  border-radius: 7px;
+  border-radius: min(var(--corner), 7px);
   font-size: 12px;
   color: var(--muted);
   width: fit-content;
@@ -131,7 +131,7 @@
 .progress-nav button,
 .exchange-entry {
   padding: 9px 10px;
-  border-radius: 9px;
+  border-radius: var(--corner);
 }
 .progress-pending {
   color: var(--notice);
@@ -187,7 +187,7 @@
     right: 0;
     z-index: 1;
     background: var(--surface);
-    border-radius: 7px;
+    border-radius: min(var(--corner), 7px);
     pointer-events: none;
   }
   .message:hover .row-actions,
@@ -238,7 +238,7 @@
 }
 .message-tools button {
   gap: 4px;
-  border-radius: 6px;
+  border-radius: min(var(--corner), 6px);
   padding: 4px;
   color: var(--blue);
   font-size: 12px;

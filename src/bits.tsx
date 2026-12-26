@@ -135,11 +135,11 @@ export function Wave() {
     <svg className="wave" viewBox="0 0 520 170" fill="none" aria-hidden>
       <defs>
         <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
-          <stop stopColor="#38b5ca" stopOpacity="0" />
-          <stop offset=".23" stopColor="#30aebf" />
-          <stop offset=".52" stopColor="#475ee6" />
-          <stop offset=".78" stopColor="#9472ed" />
-          <stop offset="1" stopColor="#9484df" stopOpacity="0" />
+          <stop stopColor="var(--orbit-ink)" stopOpacity="0" />
+          <stop offset=".23" stopColor="var(--orbit-ink)" />
+          <stop offset=".52" stopColor="var(--blue)" />
+          <stop offset=".78" stopColor="var(--orbit-shade)" />
+          <stop offset="1" stopColor="var(--orbit-shade)" stopOpacity="0" />
         </linearGradient>
       </defs>
       {curves.map((d, i) => (
@@ -159,7 +159,7 @@ export function Wave() {
         [393, 91],
         [423, 55],
       ].map(([x, y], i) => (
-        <g key={x} fill={i < 2 ? '#24b1b1' : i < 4 ? '#4e68dc' : '#9875df'}>
+        <g key={x} fill={i < 2 ? 'var(--orbit-ink)' : i < 4 ? 'var(--blue)' : 'var(--orbit-shade)'}>
           <circle cx={x} cy={y} r={i % 2 ? 7 : 4.5} opacity=".11" />
           <circle cx={x} cy={y} r={i % 2 ? 2.7 : 1.8} />
         </g>

@@ -2,7 +2,7 @@
   margin-top: 16px;
   background: var(--wash);
   border: 1px solid var(--stroke);
-  border-radius: 12px;
+  border-radius: calc(var(--corner) + 3px);
   overflow: hidden;
 }
 .memory-toggle,

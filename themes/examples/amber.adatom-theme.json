@@ -1,0 +1,19 @@
+{
+  "schema": "adatom.theme.v1",
+  "id": "ailab3.amber",
+  "name": "暮金",
+  "version": "1.0.0",
+  "author": "AILab3",
+  "mode": "dark",
+  "colors": {
+    "surface": "#201F1C",
+    "quiet": "#181715",
+    "ink": "#F5EFDE",
+    "muted": "#BCB5A5",
+    "brand": "#FAC778",
+    "onBrand": "#332512",
+    "tint": "#393328"
+  },
+  "radius": 4,
+  "readingFont": "serif"
+}

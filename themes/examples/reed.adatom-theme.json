@@ -1,0 +1,19 @@
+{
+  "schema": "adatom.theme.v1",
+  "id": "ailab3.reed",
+  "name": "芦苇",
+  "version": "1.0.0",
+  "author": "AILab3",
+  "mode": "light",
+  "colors": {
+    "surface": "#F9FCF8",
+    "quiet": "#EFF5EF",
+    "ink": "#182F2B",
+    "muted": "#4C665F",
+    "brand": "#176252",
+    "onBrand": "#FCFFFA",
+    "tint": "#D9ECE2"
+  },
+  "radius": 12,
+  "readingFont": "system"
+}
