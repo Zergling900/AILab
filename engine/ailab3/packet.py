@@ -54,7 +54,7 @@ def recall(d, tid, keys, current):
     return output
 
 
-def task_text(d, tid, query, budget, trace, since):
+def task_text(d, tid, query, budget, trace, since, delta=False):
     # Closed work is visible by ID. A resumed client needs the changes since
     # its snapshot, including work completed while it was responding.
     wanted = list(dict.fromkeys(int(x) for x in TASK.findall(query)))[:5]
@@ -63,22 +63,27 @@ def task_text(d, tid, query, budget, trace, since):
         scope, _ = d.scope(tid)
         qs = ",".join("?" for _ in scope)
         for n in wanted:
+            if n in trace["tasks"]:
+                continue
             row = d.one(f"SELECT * FROM tasks WHERE id=? AND topic IN ({qs})", n, *scope)
             if row:
                 tasks[n] = row
             else:
                 trace["missing"].append(f"T{n}")
-    for row in d.all(
-        """SELECT * FROM tasks WHERE topic=? AND ts>?
-            AND (state!='done' OR ?>0) ORDER BY ts DESC LIMIT 8""",
-        tid,
-        since,
-        since,
-    ):
-        tasks.setdefault(row["id"], row)
+    if not delta:
+        for row in d.all(
+            """SELECT * FROM tasks WHERE topic=? AND ts>?
+                AND (state!='done' OR ?>0) ORDER BY ts DESC LIMIT 8""",
+            tid,
+            since,
+            since,
+        ):
+            if row["id"] not in trace["tasks"]:
+                tasks.setdefault(row["id"], row)
     lines = []
     for n, row in tasks.items():
-        limit = min(460 if n in wanted else 168, budget - 1)
+        outstanding = sum(x in wanted and x not in trace["tasks"] for x in tasks) if n in wanted else 1
+        limit = min(460 if n in wanted else 168, budget // max(1, outstanding) - 1)
         if limit < 28:
             if n in wanted:
                 trace["missing"].append(f"T{n}")
@@ -89,6 +94,8 @@ def task_text(d, tid, query, budget, trace, since):
             line += " · " + row["summary"]
         if len(line) > limit:
             line = line[: limit - 1] + "…"
+            if "memory" in trace:
+                trace["memory"]["clipped"].append(f"T{n}")
         lines.append(line)
         trace["tasks"].append(n)
         budget -= len(line) + 1
@@ -114,26 +121,67 @@ def build(d, tid, query, member, session=None, trace=None):
         trace["missing"].extend("#" + str(n) for n in cited[8:16])
     cited = cited[:8]
     keys = anchors(query)
-    state = brief(d, tid, query, min(1450, limit // 5), trace, keys, session is not None)
+    bundle = member.get("_memory")
+    changes = personal = ""
+    if bundle:
+        changes, personal = bundle.render(
+            d,
+            tid,
+            session is not None,
+            limit,
+            trace,
+            list(dict.fromkeys(int(x) for x in CARD.findall(query)))[:5],
+            list(dict.fromkeys(int(x) for x in TASK.findall(query)))[:5],
+        )
+    # Reserve room for requested sources and each speaker before adding background.
+    lead = f"课题 {info['title']}。"
+    if bundle and not changes and bundle.view.head and not session:
+        lead += f" 当前 v{bundle.view.head}（按需节选）。"
+    if personal:
+        lead += "\n" + personal
+    if changes:
+        lead += "\n" + changes
+    spare = max(0, limit - max(720, limit // 3) - len(lead) - 145)
+    state = brief(
+        d,
+        tid,
+        query,
+        min(1450, limit // 5, spare * 2 // 3),
+        trace,
+        keys,
+        session is not None,
+        known=bundle.known_cards if bundle and session else (),
+    )
     since = (session or {}).get("stamp", 0)
-    tasks = task_text(d, tid, query, min(820, limit // 10), trace, since)
+    tasks = task_text(
+        d,
+        tid,
+        query,
+        min(820, limit // 10, spare - len(state)),
+        trace,
+        since,
+        delta=bool(bundle and session),
+    )
+    if tasks:
+        lead += "\n任务记录（节选）\n" + tasks
     receipts = d.all(
         """SELECT mid,result FROM approvals WHERE topic=? AND status!='pending' AND ts>?
-                      ORDER BY ts DESC LIMIT 3""",
+             AND json_extract(action,'$.op')!='memo' ORDER BY ts DESC LIMIT 3""",
         tid,
         since,
     )
-    trace["receipts"] = list(dict.fromkeys(row["mid"] for row in receipts))
-
-    # The full project instructions are sent at the start of the CLI session
-    # by chat.py. They're separate from this adjustable history allowance.
-    lead = f"课题 {info['title']}。"
-    if tasks:
-        lead += "\n任务记录（节选）\n" + tasks
-    if receipts:
-        lead += "\n工作台操作回执（仅表示当时的结果）\n" + "\n".join(
-            f"#{r['mid']} {r['result'][:96]}" for r in receipts
-        )
+    trace["receipts"] = []
+    allowance = spare - len(state) - len(tasks)
+    for r in receipts:
+        line = f"#{r['mid']} {r['result'][:96]}"
+        if len(line) + 1 > allowance:
+            break
+        if not trace["receipts"]:
+            lead += "\n工作台操作回执（仅表示当时的结果）"
+        lead += "\n" + line
+        allowance -= len(line) + 1
+        if r["mid"] not in trace["receipts"]:
+            trace["receipts"].append(r["mid"])
     if state:
         lead += "\n课题现状（保留条目的类型与不确定性）\n" + state
     if trace["missing"]:

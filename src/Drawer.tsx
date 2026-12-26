@@ -16,6 +16,7 @@ import {
 } from './api'
 import { PanelHeader, IconButton, Blank, Loading } from './bits'
 import { Files } from './Files'
+import { MemoryPanel } from './Memory'
 import { Account, General, Members } from './Settings'
 
 const chunk = 48
@@ -182,6 +183,7 @@ function Knowledge({ version }: { version: number }) {
       <div className="plain">
         {t.focus || <small>尚未设定。可在对话里说明研究目标并请成员记录。</small>}
       </div>
+      <MemoryPanel version={version} />
       {t.pins.length > 0 && (
         <>
           <div className="subhead">置顶原文</div>

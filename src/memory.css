@@ -1,0 +1,86 @@
+.memory-panel {
+  margin-top: 16px;
+  background: var(--wash);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.memory-toggle,
+.memory-person {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  gap: 7px;
+  padding: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.memory-toggle:hover,
+.memory-person:hover {
+  background: var(--hover);
+}
+.memory-toggle > svg:first-child,
+.memory-person > svg:first-of-type:not(:last-child) {
+  color: var(--blue);
+}
+.memory-toggle[aria-expanded='true'] > svg:last-child {
+  transform: rotate(90deg);
+}
+.memory-version {
+  color: var(--blue);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.memory-roster {
+  padding: 0 10px 8px;
+}
+.memory-roster > small,
+.memory-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 6px 0 9px;
+}
+.memory-person {
+  padding: 7px 3px;
+  border-top: 1px solid var(--stroke);
+}
+.memory-person-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.memory-person > small {
+  flex: none;
+  white-space: nowrap;
+}
+.memory-roster .memory-wait {
+  color: var(--notice);
+}
+dialog.memory-dialog .memory-help {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.memory-dialog textarea {
+  resize: vertical;
+  width: 100%;
+  max-height: 35vh;
+  min-height: 92px;
+  padding: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.memory-dialog .line small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.memory-dialog .warning {
+  margin-top: 10px;
+}
+.memory-dialog .text-link {
+  font-size: 13px;
+}

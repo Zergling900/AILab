@@ -97,6 +97,9 @@ def main(exe, rows):
         c = Client(exe, home)
         try:
             state = c.call("bootstrap")
+            version = json.loads((root / "package.json").read_text())["version"]
+            assert c.call("about")["version"] == version
+            assert json.loads((root / "src-tauri/tauri.conf.json").read_text())["version"] == version
             assert Path(state["dataDir"]).samefile(home)
             c.topic = state["topics"][0]["id"]
             assert c.call("topic", compact=True)["count"] == rows
@@ -122,6 +125,15 @@ def main(exe, rows):
             assert c.call("messages", search="无需调用")["messages"][0]["id"] == n
             assert not c.call("usage")
             key = c.call("knowledge.add", category="decision", body="检查来源编号", sources=[n])
+            who, peer = [p["id"] for p in c.call("topic", compact=True)["members"][:2]]
+            v = c.call("memory.status")
+            assert v["version"] == 1 and all(m["version"] is None for m in v["members"])
+            c.call("memory.profile.save", body="合成共享偏好", version=0)
+            empty = c.call("memory.memo", member=who)
+            c.call("memory.memo.save", member=who, version=0, scope=empty["scope"], body="合成独立备忘")
+            assert not c.call("memory.memo", member=peer)["body"]
+            assert "合成" not in str(c.call("memory.status"))
+            assert "合成独立备忘" not in str(c.call("bootstrap"))
             c.call(
                 "file.write", path="case/test.xyz", text="2\nexample\nC 0 1 0\nO 2 1 0\n", hash="absent"
             )
@@ -153,10 +165,15 @@ def main(exe, rows):
             c.topic = reboot["topics"][0]["id"]
             assert reboot["plugins"] and "error" not in reboot["plugins"][0]
             assert c.call("knowledge.list", limit=49)[0]["id"] == key
+            assert c.call("memory.status")["version"] == 1
+            assert c.call("memory.profile")["body"] == "合成共享偏好"
+            assert c.call("memory.memo", member=who)["body"] == "合成独立备忘"
+            assert not c.call("memory.memo", member=peer)["body"]
+            assert not c.call("usage")
             assert c.call("messages")["messages"][-1]["id"] == n
             assert c.call("file.read", path="case/test.xyz")["text"].startswith("2\n")
             print(
-                "PASS: exclusive writer, notes, query, evidence, XYZ, extension, interactive PTY, reattach, restart"
+                "PASS: exclusive writer, notes, query, evidence, memory, XYZ, extension, interactive PTY, reattach, restart"
             )
         finally:
             c.close()

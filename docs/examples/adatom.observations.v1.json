@@ -1,0 +1,31 @@
+{
+  "schema": "adatom.observations.v1",
+  "records": [
+    {
+      "id": "example-read-2",
+      "quantity": "演示标定量",
+      "value": "0.0470",
+      "unit": "eV",
+      "uncertainty": "± 0.0030 eV",
+      "origin": "estimated",
+      "method": "人工读取",
+      "conditions": "虚构体系，300 K",
+      "runId": "sample-1",
+      "paperId": "example-article",
+      "paperRevision": "paper-r1",
+      "citeKey": "DemoA",
+      "title": "虚构文献，不可引用",
+      "doi": "",
+      "year": "2024",
+      "pdfSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "page": 7,
+      "figure": "Fig. 2",
+      "excerpt": "合成演示。Fig. 2 读图估计为 0.0470 eV。",
+      "intentId": "example-intent",
+      "intentRevision": "intent-r3",
+      "project": "test",
+      "manuscript": "example",
+      "section": "III"
+    }
+  ]
+}

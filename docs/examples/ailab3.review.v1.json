@@ -1,0 +1,27 @@
+{
+  "schema": "ailab3.review.v1",
+  "example": true,
+  "reviewId": "demo-review-1",
+  "topicId": "demo-calibration",
+  "topicVersion": 4,
+  "cardId": "K3",
+  "status": "needs_verification",
+  "source": {
+    "paperId": "example-article",
+    "paperRevision": "paper-r1",
+    "intentId": "example-intent",
+    "intentRevision": "intent-r3",
+    "observationId": "example-read-2",
+    "pdfSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "page": 7,
+    "figure": "Fig. 2",
+    "citeKey": "DemoA"
+  },
+  "origin": "estimated",
+  "claim": "图中读数估计为 0.0470 eV。",
+  "objections": [
+    "± 0.0030 eV 的来源和定义尚未核实。"
+  ],
+  "check": "返回第 7 页图 2 并核对图注、正文和表格，确认作者是否直接报告该数值和误差。",
+  "draft": null
+}

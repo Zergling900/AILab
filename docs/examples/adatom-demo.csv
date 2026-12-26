@@ -1,0 +1,2 @@
+﻿id,quantity,value,unit,uncertainty,origin,method,conditions,runId,paperId,paperRevision,citeKey,title,doi,year,pdfSha256,page,figure,excerpt,intentId,intentRevision,project,manuscript,section
+"example-read-2","演示标定量","0.0470","eV","± 0.0030 eV","estimated","人工读取","虚构体系，300 K","sample-1","example-article","paper-r1","DemoA","虚构文献，不可引用","","2024","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","7","Fig. 2","合成演示。Fig. 2 读图估计为 0.0470 eV。","example-intent","intent-r3","test","example","III"

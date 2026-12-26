@@ -229,11 +229,19 @@ def extract(text):
     return text[: match.start()].strip() or "已准备工作台修改。", actions
 
 
-def prepare(store, tid, op, attached, trace=None, frozen_at=None):
+def public_fallback(text):
+    # A damaged outer fence must not turn a memo action into a public message.
+    if re.search(r'(?i)(?:^|[\s{,])["\x27]?op["\x27]?\s*:\s*["\x27]?memo\b', text):
+        return "成员备忘格式不完整，未共享或保存。"
+    return text.strip()
+
+
+def prepare(store, tid, op, attached, trace=None, frozen_at=None, *, owner=None, scope=None):
     """Capture revision and compare-and-swap guards before proposing edits."""
     typ = op.get("op")
     fields = {
         "knowledge": {"category", "text", "sources"},
+        "memo": {"text"},
         "rename": {"title"},
         "focus": {"text"},
         "task": {"title"},
@@ -246,6 +254,15 @@ def prepare(store, tid, op, attached, trace=None, frozen_at=None):
         raise ValueError("动作或参数不受支持，请重新说明。")
     a = {"op": typ}
     delivered = set(trace["messages"]) | {trace["request"]} if trace is not None else None
+    if typ == "memo":
+        if not owner or not scope or not trace or "memory" not in trace:
+            raise ValueError("备忘必须来自本课题的对应成员。")
+        a.update(
+            member=owner,
+            text=clean(op["text"], 480),
+            scope=scope,
+            version=trace["memory"]["memoVersion"],
+        )
     if typ in ("task", "branch", "rename"):
         a["title"] = clean(op.get("title"), 250 if typ == "task" else 96)
     if typ in ("rename", "focus"):
@@ -335,6 +352,14 @@ def detail(store, tid, key):
     if not row:
         raise ValueError("此操作不存在。")
     a = json.loads(row.pop("action"))
+    if a["op"] == "memo" and row["status"] == "pending":
+        from .memory import memo
+
+        note = memo(store, tid, a["member"])
+        row.update(
+            before=note["body"],
+            conflict=(a["version"] != note["version"] or a["scope"] != note["scope"]),
+        )
     if a["op"] == "write":
         # If another editor replaced the destination with an unreadable file,
         # keep the rejection path open and never show the new contents.
@@ -357,7 +382,11 @@ def decide(store, tid, key, accept):
         result = "已拒绝"
         if accept:
             if row.get("conflict"):
-                raise ValueError("文件已经变化或不可读取，请重新提出。")
+                raise ValueError(
+                    "备忘或课题范围已变化，请重新提出。"
+                    if typ == "memo"
+                    else "文件已经变化或不可读取，请重新提出。"
+                )
             if typ in ("rename", "focus"):
                 info = store.topic(tid)
                 field = "title" if typ == "rename" else "focus"
@@ -380,6 +409,11 @@ def decide(store, tid, key, accept):
             elif typ == "task":
                 n = store.add_task(tid, a["title"], row["mid"])
                 result = f"新建任务 T{n} · " + a["title"]
+            elif typ == "memo":
+                from .memory import set_memo
+
+                set_memo(store, tid, a["member"], a["text"], a["version"], a["scope"])
+                result = "已更新成员备忘"
             elif typ == "knowledge":
                 from .knowledge import add
 
@@ -406,5 +440,20 @@ def decide(store, tid, key, accept):
             time.time(),
             key,
         )
+        # Resolved proposals do not become an alternate archive of private notes.
+        if typ == "memo":
+            store.run(
+                "UPDATE approvals SET action=? WHERE id=?",
+                encode(
+                    {
+                        "op": "memo",
+                        "member": a["member"],
+                        "text": "",
+                        "version": a["version"],
+                        "scope": a["scope"],
+                    }
+                ),
+                key,
+            )
         store.log(tid, "decision", key=key, accept=accept, op=typ)
         return result

@@ -208,6 +208,22 @@ function MessageView({
                     <span key={n}>T{n}</span>
                   ))}
                 </div>
+                {trace.memory && (
+                  <div>
+                    研究记忆 v{trace.memory.version}
+                    {trace.memory.baseline
+                      ? ' · 首次按需载入'
+                      : trace.memory.changes.length
+                        ? ' · 更新 ' + trace.memory.changes.length + ' 项'
+                        : r.meta.resumed
+                          ? ' · 无新增变更'
+                          : ' · 按需重建'}
+                    {trace.memory.through < trace.memory.version && ' · 仍有变更待补发'}
+                    {trace.memory.profile && ' · 个人说明'}
+                    {trace.memory.memo && ' · 成员备忘'}
+                    {!!trace.memory.clipped.length && ' · 仅节选 ' + trace.memory.clipped.join('、')}
+                  </div>
+                )}
                 {!!trace.receipts?.length && (
                   <div>
                     操作回执{' '}

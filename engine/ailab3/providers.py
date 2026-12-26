@@ -10,6 +10,7 @@ import signal
 import subprocess
 import threading
 import time
+import tomllib
 from pathlib import Path
 
 DEFAULTS = {
@@ -139,6 +140,43 @@ def session_lost(message):
     )
 
 
+def codex_memory(session):
+    """Respect local memory consent without loading plugins, hooks or arbitrary CLI options."""
+    home = Path(os.environ.get("CODEX_HOME") or HOME / ".codex")
+    try:
+        with (home / "config.toml").open("rb") as f:
+            cfg = tomllib.load(f)
+        if cfg.get("features", {}).get("memories") is not True:
+            return []
+        options = cfg.get("memories", {})
+        if not isinstance(options, dict):
+            return []
+    except (OSError, ValueError, AttributeError):
+        return []
+    flags = ["--enable", "memories"]
+    for key in ("use_memories", "generate_memories", "disable_on_external_context"):
+        if type(options.get(key)) is bool:
+            flags += ["-c", f"memories.{key}={str(options[key]).lower()}"]
+    # exec resume has no --read-memories switch. Its original prompt is already saved.
+    if not session and options.get("use_memories", True):
+        flags.append("--read-memories")
+    return flags
+
+
+def claude_settings():
+    # --restricted suppresses project auto memory in current Claude Code. Start
+    # with empty setting sources and allow only this one local preference.
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude")
+    options = {"disableAllHooks": True, "autoMemoryEnabled": True}
+    try:
+        data = json.loads((home / "settings.json").read_text(encoding="utf-8"))
+        if isinstance(data, dict) and type(data.get("autoMemoryEnabled")) is bool:
+            options["autoMemoryEnabled"] = data["autoMemoryEnabled"]
+    except (OSError, ValueError):
+        pass
+    return json.dumps(options)
+
+
 def command(provider, model, effort, prompt, session=None, retain=False):
     validate(provider, model, effort)
     exe = executable(provider)
@@ -165,6 +203,7 @@ def command(provider, model, effort, prompt, session=None, retain=False):
         for flag in ("shell_tool", "unified_exec", "plugins", "apps"):
             args += ["--disable", flag]
         args += ["-c", "project_doc_max_bytes=0", "-c", "mcp_servers={}"]
+        args += codex_memory(session)
         if effort:
             args += ["-c", f'model_reasoning_effort="{effort}"']
         if retain or session:
@@ -184,7 +223,14 @@ def command(provider, model, effort, prompt, session=None, retain=False):
             "--output-format",
             "stream-json",
             "--verbose",
-            "--restricted",
+            "--setting-sources",
+            "",
+            "--settings",
+            claude_settings(),
+            "--no-chrome",
+            "--disable-slash-commands",
+            "--permission-prompts",
+            "none",
             "--no-session-persistence",
             "--strict-mcp-config",
             "--mcp-config",

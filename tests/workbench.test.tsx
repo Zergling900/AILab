@@ -194,11 +194,13 @@ describe('按需读取课题', () => {
   it('筛选条件传到数据库，能查到不在最初页面的证据', async () => {
     const { ctx, call } = mockLab()
     ctx.t.pins = []
-    call
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([
-        { id: 1, body: '很早的证据', sources: [7], category: 'evidence', active: 1, topic: 'lab' },
-      ])
+    call.mockImplementation(async (method, params) => {
+      if (method === 'memory.status') return { version: 1, members: [] }
+      if (method !== 'knowledge.list') throw Error('意外读取 ' + method)
+      return params.category === 'evidence'
+        ? [{ id: 1, body: '很早的证据', sources: [7], category: 'evidence', active: 1, topic: 'lab' }]
+        : []
+    })
     render(
       <Lab.Provider value={ctx}>
         <Drawer type="knowledge" dirty={vi.fn()} version={1} />
@@ -207,10 +209,10 @@ describe('按需读取课题', () => {
     await screen.findByText(/将重要发言保存/)
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'evidence' } })
     await screen.findByText('很早的证据')
-    expect(call.mock.calls[1]).toEqual([
+    expect(call).toHaveBeenCalledWith(
       'knowledge.list',
       expect.objectContaining({ category: 'evidence', active: true }),
-    ])
+    )
   })
 })
 

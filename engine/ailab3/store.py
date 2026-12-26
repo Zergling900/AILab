@@ -117,9 +117,10 @@ class Store:
         if self.c.execute("PRAGMA user_version").fetchone()[0] > 1:
             raise ValueError("数据来自更新的 AILab3，请升级后再打开。")
         self.c.executescript(SCHEMA)
-        from . import knowledge
+        from . import knowledge, memory
 
         self.fts = knowledge.init(self)
+        memory.init(self)
         with self.tx():
             self.run(
                 "UPDATE calls SET state='interrupted',ended=?,error='上次运行意外中断' WHERE state='running'",
@@ -183,10 +184,17 @@ class Store:
         elif key == "theme" and val not in ("light", "dark", "auto"):
             raise ValueError("主题无效")
         elif key in ("daily", "context", "quotaLimit"):
-            lo, hi = {"daily": (0, 10000), "context": (3000, 48000), "quotaLimit": (0, 100)}[key]
+            lo, hi = {
+                "daily": (0, 10000),
+                "context": (3000, 48000),
+                "quotaLimit": (0, 100),
+            }[key]
             if type(val) is not int or not lo <= val <= hi:
                 raise ValueError(f"请输入 {lo} 至 {hi} 的整数。")
-        self.run("INSERT OR REPLACE INTO preferences VALUES(?,?)", key, encode(val))
+        with self.tx():
+            if key == "session" and not val:
+                self.run("UPDATE sessions SET turns=-1")
+            self.run("INSERT OR REPLACE INTO preferences VALUES(?,?)", key, encode(val))
 
     def settings(self):
         d = {
@@ -352,7 +360,10 @@ class Store:
                 tid,
             )
             self.run(
-                "UPDATE topics SET revision=revision+1 WHERE id IN (?,?,?)", tid, parent, old["parent"]
+                "UPDATE topics SET revision=revision+1 WHERE id IN (?,?,?)",
+                tid,
+                parent,
+                old["parent"],
             )
             self.log(tid, "link", parent=parent, relation=relation, old=[old["parent"], old["relation"]])
 
@@ -457,7 +468,9 @@ class Store:
     def _simple_search(self, scope, search, by_id, direction, op, pivot, limit):
         ids = set()
         for source in scope:
-            suffix = " AND m.id=?" if by_id else " AND instr(lower(m.body),lower(?))>0" if search else ""
+            suffix = (
+                " AND m.id=?" if by_id else " AND instr(lower(m.body),lower(?))>0" if search else ""
+            )
             extra = [int(by_id[1])] if by_id else [search] if search else []
             for field, clause in [
                 ("m.id", "messages m WHERE m.topic=?"),

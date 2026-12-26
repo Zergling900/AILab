@@ -21,6 +21,7 @@ import Chat from './Chat'
 import Dialog from './Dialog'
 import './style.css'
 
+const MemoryDialog = lazy(() => import('./Memory'))
 const ImportDialog = lazy(() => import('./ImportDialog'))
 const Drawer = lazy(() => import('./Drawer'))
 const Special = lazy(() => import('./Special'))
@@ -314,7 +315,11 @@ function App() {
             </Suspense>
           </aside>
         )}
-        {dialog?.type === 'import' ? (
+        {dialog?.type === 'memory' ? (
+          <Suspense fallback={null}>
+            <MemoryDialog key={t.id + (dialog.target || '')} member={dialog.target} />
+          </Suspense>
+        ) : dialog?.type === 'import' ? (
           <Suspense fallback={null}>
             <ImportDialog />
           </Suspense>

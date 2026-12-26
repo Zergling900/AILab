@@ -82,6 +82,16 @@ export interface Message {
       clipped: number[]
       missing: string[]
       request?: number
+      memory?: {
+        version: number
+        through: number
+        previous: number
+        baseline: boolean
+        changes: number[]
+        clipped: string[]
+        profile: boolean
+        memo: boolean
+      }
     }
     provider?: Provider
     model?: string
@@ -119,6 +129,7 @@ export interface FullAction extends Approval {
   conflict?: boolean
   action: {
     op: string
+    member?: string
     title?: string
     text?: string
     path?: string
@@ -198,6 +209,7 @@ export type Panel =
   | 'search'
 export type Modal = (
   | { type: 'import' }
+  | { type: 'memory' }
   | {
       type: 'new' | 'edit' | 'review' | 'split' | 'link' | 'card' | 'detail' | 'quit' | 'pay' | 'confirm'
     }
@@ -207,6 +219,7 @@ export type Modal = (
   ids?: number[]
   key?: string
   card?: Card
+  category?: string
   title?: string
   body?: string
   yes?: () => void

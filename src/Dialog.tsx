@@ -6,6 +6,7 @@ import { diffLines } from 'diff'
 
 function ChangeView({ item }: { item: FullAction }) {
   const a = item.action
+  const { t } = useLab()
   const actionName: Record<string, string> = {
     task: '新建任务',
     focus: '更新课题说明',
@@ -14,12 +15,14 @@ function ChangeView({ item }: { item: FullAction }) {
     pin: '置顶原文',
     state: '修改任务状态',
     knowledge: '记入现状',
+    memo: '更新成员备忘',
     write: '写入文件',
   }
   return (
     <section className="change-preview">
       <p>
         <b>{actionName[a.op]}</b>　
+        {a.op === 'memo' && (t.members.find((m) => m.id === a.member)?.name || '原成员')}
         {a.path || a.title || (a.task && 'T' + a.task) || (a.id && '#' + a.id) || ''}
       </p>
       {a.category && (
@@ -27,7 +30,12 @@ function ChangeView({ item }: { item: FullAction }) {
           {category[a.category]} · 来源 {a.sources?.map((n) => '#' + n).join(' ') || '#' + item.mid}
         </p>
       )}
-      {a.op === 'write' && a.text ? (
+      {a.op === 'memo' && (
+        <p className="muted">
+          将完整替换本课题中该成员的备忘。新会话只向该成员递交，内容不写入公共课题现状。
+        </p>
+      )}
+      {(a.op === 'write' || a.op === 'memo') && a.text ? (
         <pre className="diff">
           {diffLines(item.before || '', a.text, { timeout: 80 })?.map((chunk, i) => (
             <span key={i} className={chunk.added ? 'addition' : chunk.removed ? 'removal' : ''}>
@@ -39,17 +47,23 @@ function ChangeView({ item }: { item: FullAction }) {
         <div className="plain">{a.text || a.summary || ''}</div>
       )}
       {a.op === 'state' && <p>目标状态 · {stages[a.state || ''] || a.state}</p>}
-      {item.conflict && <p className="warning">当前文件已有新改动，请拒绝旧提议并重新附上文件。</p>}
+      {item.conflict && (
+        <p className="warning">
+          {a.op === 'memo'
+            ? '备忘或课题范围已变，请拒绝旧提议。'
+            : '当前文件已有新改动，请拒绝旧提议并重新附上文件。'}
+        </p>
+      )}
     </section>
   )
 }
-export default function Dialog({ value: v }: { value: Exclude<Modal, { type: 'import' }> }) {
+export default function Dialog({ value: v }: { value: Exclude<Modal, { type: 'import' | 'memory' }> }) {
   const { b, t, tid, call, modal, change, go, toast, open } = useLab()
   const [name, setName] = useState(v.type === 'edit' && (!v.target || v.target === tid) ? t.title : '')
   const [body, setBody] = useState(
     v.type === 'edit' && (!v.target || v.target === tid) ? t.focus : v.card?.body || v.body || '',
   )
-  const [kind, setKind] = useState(v.card?.category || 'question')
+  const [kind, setKind] = useState(v.card?.category || v.category || 'question')
   const [sources, setRefs] = useState((v.card?.sources || v.ids || []).map((n) => '#' + n).join(' '))
   const [action, setAction] = useState<FullAction>()
   const [target, targetId] = useState(v.target || b.topics.find((n) => n.id !== v.source)?.id || '')

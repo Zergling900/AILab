@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { version as appVersion } from '../package.json'
 import { ChevronRight, FolderOpen, RefreshCw, Plus, RotateCcw, Import, Gauge } from 'lucide-react'
 import { fmtTime, fmtDate, type Member, type Provider, number, useLab } from './api'
 import { Badge, Blank, IconButton, Toggle } from './bits'
@@ -53,11 +54,7 @@ export function Members() {
           )}
           <label>
             名称
-            <input
-              value={editing.name}
-              onChange={(e) => edit({ name: e.target.value })}
-              maxLength={32}
-            />
+            <input value={editing.name} onChange={(e) => edit({ name: e.target.value })} maxLength={32} />
           </label>
           <label>
             模型
@@ -116,6 +113,13 @@ export function Members() {
             </button>
           </div>
         </form>
+        {editing.id && (
+          <button className="list-btn" onClick={() => modal({ type: 'memory', target: editing.id })}>
+            成员备忘
+            <div className="fill" />
+            <ChevronRight size={15} />
+          </button>
+        )}
         {editing.id && (
           <button
             className="list-btn"
@@ -378,25 +382,27 @@ export function General() {
       <div className="subhead">外观</div>
       <div className="segments">
         {Object.entries({ auto: '跟随系统', light: '浅色', dark: '深色' }).map(([k, v]) => (
-          <button
-            key={k}
-            className={b.settings.theme === k ? 'on' : ''}
-            onClick={() => save('theme', k)}
-          >
+          <button key={k} className={b.settings.theme === k ? 'on' : ''} onClick={() => save('theme', k)}>
             {v}
           </button>
         ))}
       </div>
       <div className="subhead">上下文</div>
+      <button className="list-btn" onClick={() => modal({ type: 'memory' })}>
+        个人说明
+        <div className="fill" />
+        <small>可选 · 跨课题</small>
+        <ChevronRight size={15} />
+      </button>
       <Toggle
         label="接续成员会话"
-        help="每课题、每位成员独立。至多 8 次调用或闲置 1 小时后，以项目资料重新开始。"
+        help="会话按成员和课题分开。至多 8 次调用或闲置 1 小时后重建。客户端的长期记忆另行生效。"
         on={b.settings.session}
         change={(v) => save('session', v)}
       />
       <ValueField label="历史资料字数上限" k="context" min={3000} max={48000} />
       <small className="note">
-        先取指定编号，再取相关现状、置顶与近期发言。用「关键词」找回稀有的原文片段。课题说明、附件与客户端提示另计。
+        优先递交修订、异议和指定编号。成员备忘和个人说明计入上限。用「关键词」找回稀有原文。课题说明、附件与客户端提示另计。
       </small>
       <div className="subhead">预算</div>
       <ValueField label="每日调用上限（次）" k="daily" min={0} max={10000} />
@@ -423,7 +429,7 @@ export function General() {
       </button>
       <small className="note path">{b.dataDir}</small>
       <small>关闭窗口后讨论和终端继续。用 ⌘Q 退出。迁移前请退出并复制整个数据目录。</small>
-      <div className="subhead">AILab3 · 0.2.0</div>
+      <div className="subhead">AILab3 · {appVersion}</div>
     </>
   )
 }

@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 if [ -f .local/env ]; then . .local/env; fi
+python3 scripts/check_memory.py
 node scripts/icon.mjs
 bash scripts/pack-engine.sh
 pnpm exec tauri build --bundles app

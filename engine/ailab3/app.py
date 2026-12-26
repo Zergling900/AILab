@@ -5,7 +5,7 @@ import subprocess
 from urllib.parse import urlsplit
 import sys
 import threading
-from . import intake, knowledge, legacy, plugins, providers, scope, work
+from . import intake, knowledge, legacy, memory, plugins, providers, scope, work
 from .store import Store
 from .terminal import Terms
 from .chat import Chat
@@ -46,6 +46,13 @@ class App:
         if method == "refresh":
             self.profiles = providers.providers()
             return self.profiles
+        if method == "memory.profile":
+            return memory.profile(d)
+        if method == "memory.profile.save":
+            with self.chat.lock:
+                if self.chat.active:
+                    raise ValueError("请等待当前讨论结束后再修改个人说明。")
+                return memory.set_profile(d, p["body"], p["version"])
         if method == "settings":
             d.set_pref(p["key"], p["value"])
             return d.settings()
@@ -95,6 +102,10 @@ class App:
         info = d.topic(t)
         if method == "topic":
             return d.summary(t, compact=p.get("compact") is True)
+        if method == "memory.status":
+            return memory.status(d, t)
+        if method == "memory.memo":
+            return memory.memo(d, t, p["member"])
         if method == "messages":
             return d.page(t, p.get("before"), p.get("after"), p.get("limit", 40), p.get("search", ""))
         if method == "full":
@@ -119,7 +130,11 @@ class App:
             return scope.catalogue(d.room(t))
         if method == "scope.load":
             return scope.view(
-                d.room(t), p["file"], p.get("frame", 0), p.get("cutoff", 3.0), p.get("native") is True
+                d.room(t),
+                p["file"],
+                p.get("frame", 0),
+                p.get("cutoff", 3.0),
+                p.get("native") is True,
             )
         if method == "term.open":
             return self.terms.open(t, d.room(t), p["cols"], p["rows"])
@@ -173,7 +188,10 @@ class App:
             )
         if method == "task.list":
             return d.tasks(
-                t, active=p.get("active", True), before=p.get("before"), limit=p.get("limit", 60)
+                t,
+                active=p.get("active", True),
+                before=p.get("before"),
+                limit=p.get("limit", 60),
             )
         if method == "task.add":
             return d.add_task(t, p["title"])
@@ -190,6 +208,8 @@ class App:
         with self.chat.lock:
             if t in self.chat.active or (method == "link" and p.get("parent") in self.chat.active):
                 raise ValueError("请先等待本轮完成或停止讨论，再调整设置。")
+            if method == "memory.memo.save":
+                return memory.set_memo(d, t, p["member"], p["body"], p["version"], p["scope"])
             if method == "member":
                 return d.add_member(
                     t,

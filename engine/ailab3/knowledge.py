@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS knowledge(
  previous INTEGER REFERENCES knowledge(id),active INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS current_knowledge ON knowledge(topic,active,id);
+CREATE INDEX IF NOT EXISTS knowledge_group ON knowledge(topic,active,category,id);
 """
 
 
@@ -52,8 +53,15 @@ def add(d, tid, category, body, sources, previous=None):
         d.topic(tid)
         for n in sources:
             d.visible(tid, n)
-        if previous:
-            retire(d, tid, previous)
+        if previous is not None and (
+            type(previous) is not int
+            or not d.one(
+                "SELECT id FROM knowledge WHERE topic=? AND id=? AND active=1",
+                tid,
+                previous,
+            )
+        ):
+            raise ValueError("找不到该状态条目，可能已被其他人修订。")
         key = d.run(
             "INSERT INTO knowledge(topic,category,body,sources,ts,previous) VALUES(?,?,?,?,?,?)",
             tid,
@@ -63,7 +71,9 @@ def add(d, tid, category, body, sources, previous=None):
             time.time(),
             previous,
         )
-        d.run("UPDATE topics SET revision=revision+1 WHERE id=?", tid)
+        # One replacement event covers both rows. Scope and native sessions remain valid.
+        if previous is not None:
+            retire(d, tid, previous)
         d.log(tid, "knowledge", id=key)
         return key
 
@@ -73,7 +83,6 @@ def retire(d, tid, key):
         if not d.one("SELECT id FROM knowledge WHERE topic=? AND id=? AND active=1", tid, key):
             raise ValueError("找不到该状态条目，可能已被其他人修订。")
         d.run("UPDATE knowledge SET active=0 WHERE topic=? AND id=?", tid, key)
-        d.run("UPDATE topics SET revision=revision+1 WHERE id=?", tid)
         d.log(tid, "retire", id=key)
 
 
@@ -115,7 +124,7 @@ def words(s):
 CARD = re.compile(r"(?<![a-zA-Z0-9_])K([1-9][0-9]{0,12})(?![a-zA-Z0-9_])")
 
 
-def brief(d, tid, query, budget, trace, keys, resumed=False):
+def brief(d, tid, query, budget, trace, keys, resumed=False, known=()):
     """Explicit IDs first. Keep stale versions accessible but clearly labelled."""
     requested = list(dict.fromkeys(int(n) for n in CARD.findall(query)))[:5]
     latest = cards(d, tid, limit=60)
@@ -124,13 +133,31 @@ def brief(d, tid, query, budget, trace, keys, resumed=False):
     scope, _ = d.scope(tid)
     qs = ",".join("?" for _ in scope)
     picked = {}
+    successors = {}
     for kid in requested:
+        if kid in trace["cards"]:
+            continue
         row = d.one(f"SELECT * FROM knowledge WHERE id=? AND topic IN ({qs})", kid, *scope)
         if row:
             row["sources"] = json.loads(row["sources"])
             picked[kid] = row
+            if not row["active"]:
+                successor = d.one(
+                    """WITH RECURSIVE successors(id) AS (
+                    SELECT id FROM knowledge WHERE previous=? UNION
+                    SELECT k.id FROM knowledge k JOIN successors s ON k.previous=s.id)
+                    SELECT * FROM knowledge WHERE id IN successors AND active=1 AND topic=? LIMIT 1""",
+                    kid,
+                    row["topic"],
+                )
+                if successor:
+                    successor["sources"] = json.loads(successor["sources"])
+                    successors[kid] = successor
         else:
             trace["missing"].append("K" + str(kid))
+    for successor in successors.values():
+        if successor["id"] not in trace["cards"]:
+            picked.setdefault(successor["id"], successor)
     # Quoted terms are a deliberate lookup. Only consult older cards if the
     # latest set is full. No background embedding calls or secondary corpus.
     if len(latest) == 60:
@@ -145,31 +172,67 @@ def brief(d, tid, query, budget, trace, keys, resumed=False):
             ):
                 row["sources"] = json.loads(row["sources"])
                 latest.append(row)
+    # Keep decisions and objections visible even after a long run of routine entries.
+    if not resumed and len(latest) >= 60:
+        for category in ("risk", "decision"):
+            for row in cards(d, tid, limit=3, category=category):
+                if all(c["id"] != row["id"] for c in latest):
+                    latest.append(row)
     want = words(query[:600])
 
     def rank(row):
         hits = min(12, len(want & words(row["body"][:400])))
         quoted = any(k.lower() in row["body"].lower() for k in keys)
-        return (int(quoted), hits, int(row["category"] in ("risk", "decision", "question")), row["id"])
+        return (
+            int(quoted),
+            hits,
+            2 if row["category"] in ("risk", "decision") else int(row["category"] == "question"),
+            row["id"],
+        )
 
-    for row in sorted(latest, key=rank, reverse=True):
-        if resumed and not any(rank(row)[:2]):
+    ranked = sorted(latest, key=rank, reverse=True)
+    if not resumed:
+        # Preserve a current decision and a contrary view, even when a queue
+        # of superficially similar routine entries would displace them.
+        for cat in ("decision", "risk"):
+            key_row = next(
+                (r for r in ranked if r["category"] == cat and r["id"] not in trace["cards"]), None
+            )
+            if key_row:
+                picked.setdefault(key_row["id"], key_row)
+    for row in ranked:
+        if row["id"] in trace["cards"]:
+            continue
+        quoted, hits = rank(row)[:2]
+        if resumed and not quoted and (not hits or row["id"] in known):
             continue
         picked.setdefault(row["id"], row)
         if len(picked) >= 7:
             break
     lines = []
+    reserved = set(picked).intersection(requested + [r["id"] for r in successors.values()])
     for kid, r in picked.items():
         refs = " ".join("#" + str(n) for n in r["sources"])
         status = "〔已归档〕" if not r["active"] else ""
-        lead = f"K{kid} {status}{TYPES[r['category']]} {refs} "
-        cap = min(900 if kid in requested else 248, budget - len(lead) - 1)
+        if not r["active"]:
+            successor = successors.get(kid)
+            if successor:
+                status = f"〔已归档，以 K{successor['id']} 为准〕"
+        elif r["previous"]:
+            status = f"〔取代 K{r['previous']}〕"
+        lead = f"K{kid} {status if not r['active'] else ''}{TYPES[r['category']]} {refs} "
+        tail = status if r["active"] else ""
+        share = budget // len(reserved) if kid in reserved else budget
+        reserved.discard(kid)
+        cap = min(900 if kid in requested else 248, share - len(lead) - len(tail) - 1)
         if cap < 15:
             if kid in requested:
                 trace["missing"].append("K" + str(kid))
             continue
         txt = r["body"] if len(r["body"]) <= cap else r["body"][: cap - 1] + "…"
-        line = lead + txt
+        if len(r["body"]) > cap and "memory" in trace:
+            trace["memory"]["clipped"].append(f"K{kid}")
+        line = lead + txt + tail
         budget -= len(line) + 1
         lines.append(line)
         trace["cards"].append(kid)
