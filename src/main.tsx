@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { listen } from '@tauri-apps/api/event'
-import { BookOpen, CheckCheck, Files, ListTodo, PanelLeft, Pencil, UsersRound } from 'lucide-react'
+import { ChartNoAxesGantt, CheckCheck, Files, PanelLeft, Pencil, UsersRound } from 'lucide-react'
 import {
   Lab,
   rpc,
@@ -20,6 +20,7 @@ import Sidebar from './Sidebar'
 import Chat from './Chat'
 import Dialog from './Dialog'
 import './style.css'
+import './flow.css'
 
 const MemoryDialog = lazy(() => import('./Memory'))
 const ImportDialog = lazy(() => import('./ImportDialog'))
@@ -33,7 +34,12 @@ function App() {
   const [dialog, modal] = useState<Modal | null>(null)
   const [error, setError] = useState('')
   const [notice, say] = useState('')
-  const [preset, setPreset] = useState<{ s?: string; note?: boolean; file?: string; tick: number }>()
+  const [preset, setPreset] = useState<{
+    s?: string
+    note?: boolean
+    file?: string
+    tick: number
+  }>()
   const [jump, setJump] = useState<{ id: number; at: number; topic: string }>()
   const [visual, setVisual] = useState<FileRow>()
   const [version, bump] = useState(0)
@@ -168,7 +174,7 @@ function App() {
       }
       if (k === 'i') {
         e.preventDefault()
-        open(panel === 'knowledge' ? null : 'knowledge')
+        open(panel === 'progress' ? null : 'progress')
       }
     }
     document.addEventListener('keydown', keys)
@@ -272,16 +278,18 @@ function App() {
               {t.members.every((m) => !m.enabled) && <UsersRound size={16} />}
             </button>
             <span className="rule" />
-            <IconButton
-              label="课题现状 ⌘I"
-              active={panel === 'knowledge'}
-              onClick={() => toggle('knowledge')}
+            <button
+              className={
+                'progress-link ' +
+                (['progress', 'knowledge', 'tasks'].includes(panel || '') ? 'active' : '')
+              }
+              title="课题进展 ⌘I"
+              aria-label="课题进展 ⌘I"
+              onClick={() => toggle('progress')}
             >
-              <BookOpen />
-            </IconButton>
-            <IconButton label="研究任务" active={panel === 'tasks'} onClick={() => toggle('tasks')}>
-              <ListTodo />
-            </IconButton>
+              <ChartNoAxesGantt size={16} />
+              <span>进展</span>
+            </button>
             <IconButton label="课题文件" active={panel === 'files'} onClick={() => toggle('files')}>
               <Files />
               {changed && <em />}

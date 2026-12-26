@@ -288,16 +288,40 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
             ?.filter((x) => x.path.toLowerCase().includes(query.toLowerCase()))
             .map((f) => {
               const visual = /\.(md3|cub|cube|xyz)$/i.test(f.path)
+              const locate =
+                !visual &&
+                (f.size > 384000 ||
+                  /\.(pdf|png|jpe?g|gif|webp|zip|gz|np[yz]|hdf5|h5|tiff?|docx?|xlsx?|bin)$/i.test(
+                    f.path,
+                  ))
               return (
                 <div className="file-row" key={f.path}>
-                  <button onClick={() => (visual ? preview(f) : void load(f.path))}>
-                    {visual ? <Orbit size={17} /> : <FileText size={16} />}
+                  <button
+                    title={locate ? '在访达中显示' : f.path}
+                    onClick={() =>
+                      locate
+                        ? void call('file.locate', { path: f.path }).catch(fail)
+                        : visual
+                          ? preview(f)
+                          : void load(f.path)
+                    }
+                  >
+                    {visual ? (
+                      <Orbit size={17} />
+                    ) : locate ? (
+                      <FolderOpen size={16} />
+                    ) : (
+                      <FileText size={16} />
+                    )}
                     <span>
                       {f.path}
-                      <small>{size(f.size)}</small>
+                      <small>
+                        {size(f.size)}
+                        {locate && ' · 访达'}
+                      </small>
                     </span>
                   </button>
-                  {!visual && f.size <= 54000 && (
+                  {!visual && !locate && f.size <= 54000 && (
                     <IconButton
                       label="加入本轮对话"
                       onClick={() => {

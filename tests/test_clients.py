@@ -175,6 +175,20 @@ class Clients(unittest.TestCase):
         self.assertEqual(list(out), ["claude"])
         self.assertEqual([x["pct"] for x in out["claude"]], [13])
 
+    def test_stream_hides_action_text_even_when_fences_arrive_in_pieces(self):
+        prefix = "已核对\n~~~python\nprint(1)\n~~~\n"
+        for fence in ("~~~", chr(96) * 3):
+            body = prefix + fence + 'ailab\n[{"op":"memo","text":"私有文字"}]\n' + fence
+            for step in range(1, len(body) + 1):
+                parts = []
+                show = work.preview_text(parts.append)
+                for i in range(0, len(body), step):
+                    show(body[i : i + step])
+                self.assertEqual("".join(parts), prefix)
+            reply, edits = work.extract(body)
+            self.assertEqual(reply, prefix.strip())
+            self.assertEqual(edits[0]["text"], "私有文字")
+
     def test_only_final_explicit_action_fences(self):
         body = 'hello\n~~~ailab\n{"op":"task","title":"check"}\n~~~'
         for raw in (body, body.replace("~~~", chr(96) * 3)):
@@ -182,3 +196,7 @@ class Clients(unittest.TestCase):
             self.assertEqual((text, items[0]["title"]), ("hello", "check"))
         self.assertFalse(work.extract(body + "\nquoted example")[1])
         self.assertFalse(work.extract("ordinary JSON\n{}")[1])
+        self.assertEqual(work.extract("~~~ailab\n[]\n~~~"), ("[skip]", []))
+        self.assertEqual(work.extract("OK\n~~~ailab\n[ ]\n~~~"), ("OK", []))
+        with self.assertRaises(ValueError):
+            work.extract("OK\n~~~ailab\n[12]\n~~~")

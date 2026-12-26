@@ -12,6 +12,7 @@ import {
   Info,
   Pin,
   PinOff,
+  Quote,
   TriangleAlert,
   X,
 } from 'lucide-react'
@@ -41,11 +42,12 @@ function MessageView({
   choose: () => void
   dragIds: number[]
 }) {
-  const { t, go, call, modal, change, fail, toast } = useLab()
+  const { t, go, call, modal, change, fail, toast, draft } = useLab()
   const [details, more] = useState(false)
   const [full, expand] = useState('')
   const imported = r.meta.imported
   const asMarkdown =
+    r.kind === 'guide' ||
     r.kind === 'answer' ||
     (r.kind === 'archive' &&
       (!imported ||
@@ -94,6 +96,8 @@ function MessageView({
       <div className="message-main">
         <div className="message-head">
           <strong>{r.author}</strong>
+          {r.meta.part === 'lead' && <span className="tag lead">主答</span>}
+          {r.meta.part === 'advice' && <span className="tag">独立意见</span>}
           {r.kind === 'note' && <span className="tag">笔记</span>}
           {r.topic !== t.id && (
             <button className="tag" onClick={() => go(r.topic, r.id)} title="回到原课题">
@@ -119,33 +123,24 @@ function MessageView({
               </button>
             ))}
           {r.origin != null && <small>原 [{String(r.origin).padStart(3, '0')}]</small>}
-          <button className="number-label" title="查看出处和用量" onClick={() => more(!details)}>
+          <button
+            className="number-label"
+            title="查看出处、用量及更多操作"
+            onClick={() => more(!details)}
+          >
             #{r.id}
           </button>
           <time title={fmtDate(r.ts)}>{fmtTime(r.ts)}</time>
           {!!r.pinned && <Pin size={12} className="accent" />}
           <div className="fill" />
           <div className="row-actions">
+            {['user', 'answer', 'archive', 'guide'].includes(r.kind) && (
+              <IconButton label="引用到对话" onClick={() => draft('#' + r.id + ' ')}>
+                <Quote />
+              </IconButton>
+            )}
             <IconButton label="拷贝原文" onClick={() => void copy().catch(fail)}>
               <Copy />
-            </IconButton>
-            <IconButton
-              label={r.pinned ? '取消置顶' : '置顶为上下文'}
-              onClick={() => void change('pin', { id: r.id, on: !r.pinned }).catch(fail)}
-            >
-              {r.pinned ? <PinOff /> : <Pin />}
-            </IconButton>
-            <IconButton
-              label="加入课题现状"
-              onClick={() => modal({ type: 'card', ids: [r.id], body: r.body.slice(0, 500) })}
-            >
-              <BookPlus />
-            </IconButton>
-            <IconButton
-              label="拆为子课题"
-              onClick={() => modal({ type: 'split', ids: dragIds, source: t.id })}
-            >
-              <GitBranch />
             </IconButton>
             <IconButton label="详细信息" active={details} onClick={() => more(!details)}>
               <Info />
@@ -154,6 +149,20 @@ function MessageView({
         </div>
         {details && (
           <div className="metadata">
+            <div className="message-tools">
+              <button onClick={() => void change('pin', { id: r.id, on: !r.pinned }).catch(fail)}>
+                {r.pinned ? <PinOff size={13} /> : <Pin size={13} />}
+                {r.pinned ? '取消置顶' : '置顶为上下文'}
+              </button>
+              <button onClick={() => modal({ type: 'card', ids: [r.id], body: r.body.slice(0, 500) })}>
+                <BookPlus size={13} />
+                加入研究记录
+              </button>
+              <button onClick={() => modal({ type: 'split', ids: dragIds, source: t.id })}>
+                <GitBranch size={13} />
+                拆为子课题
+              </button>
+            </div>
             {imported && (
               <div>
                 来源 · {imported.name}
@@ -295,6 +304,63 @@ function MessageView({
   )
 }
 
+// Keep originals in place until the lead actually delivered. Never collapse
+// across intervening messages, topics or page boundaries.
+export function groupReplies(items: Message[]) {
+  const complete = new Set(
+    items
+      .filter((r) => r.meta.part === 'lead' && r.kind === 'answer' && r.meta.batch)
+      .map((r) => r.topic + '/' + r.meta.batch),
+  )
+  const groups: { rows: Message[]; folded: boolean }[] = []
+  for (const r of items) {
+    const key = r.topic + '/' + r.meta.batch
+    const prev = groups[groups.length - 1]
+    const folded = r.meta.part === 'advice' && complete.has(key)
+    if (
+      folded &&
+      prev?.folded &&
+      prev.rows[0].topic === r.topic &&
+      prev.rows[0].meta.batch === r.meta.batch
+    ) {
+      prev.rows.push(r)
+    } else groups.push({ rows: [r], folded })
+  }
+  return groups
+}
+
+function Opinions({
+  rows,
+  focus,
+  inspect,
+  children,
+}: {
+  rows: Message[]
+  focus: boolean
+  inspect: () => void
+  children: React.ReactNode
+}) {
+  const [expanded, setExpanded] = useState(focus)
+  return (
+    <details className="opinions" open={expanded} onToggle={(e) => setExpanded(e.currentTarget.open)}>
+      <summary onClick={inspect}>
+        <ChevronRight size={13} />
+        <span>独立核对</span>
+        <span>
+          {rows
+            .map(
+              (r) =>
+                r.author + (r.kind === 'error' ? '（未能回复）' : r.kind === 'skip' ? '（跳过）' : ''),
+            )
+            .join('、')}
+        </span>
+        {rows.some((r) => r.kind === 'error' || r.meta.warnings?.length) && <TriangleAlert size={13} />}
+      </summary>
+      {expanded && children}
+    </details>
+  )
+}
+
 // Only this small subtree subscribes to partial replies. In particular, typing
 // and streaming do not rerender the 40 archived Markdown documents.
 function Live({ job }: { job: Job }) {
@@ -315,7 +381,15 @@ function Live({ job }: { job: Job }) {
     <section className="live">
       <div>
         <i className="dot pulse" />
-        {job.names.join('、')} 正在讨论 {job.rounds > 1 ? ' · ' + job.round + '/' + job.rounds : ''}
+        {job.names.join('、') || '工作台'}{' '}
+        {job.phase === 'advice'
+          ? '正在独立核对'
+          : job.phase === 'lead'
+            ? '正在汇总答复'
+            : job.names.length === 1
+              ? '正在回复'
+              : '正在讨论'}
+        {job.rounds > 1 ? ' · ' + job.round + '/' + job.rounds : ''}
       </div>
       {Object.entries(parts).map(([mid, text]) => (
         <div className="plain" key={mid}>
@@ -335,7 +409,7 @@ export default function Chat({
   preset?: { s?: string; note?: boolean; file?: string; tick: number }
   jump?: { id: number; at: number }
 }) {
-  const { t, job, fail, call, modal, toast } = useLab()
+  const { t, job, fail, call, modal, toast, draft } = useLab()
   const [page, put] = useState<Page>()
   const [selected, choose] = useState<number[]>([])
   const [historic, history] = useState(false)
@@ -347,7 +421,7 @@ export default function Chat({
   const id = t.id
   const load = (params: Record<string, unknown> = {}, toEnd = true) => {
     const request = ++req.current
-    void rpc<Page>('messages', { topic: id, ...params })
+    void rpc<Page>('messages', { topic: id, timeline: true, ...params })
       .then((p) => {
         if (req.current !== request) return
         if (!p.messages.length && params.after) {
@@ -394,7 +468,9 @@ export default function Chat({
   function highlight(n: number) {
     const el = list.current?.querySelector('[data-id="' + n + '"]')
     if (el) {
-      el.scrollIntoView({ block: 'center' })
+      near.current = false
+      const tall = el.clientHeight > (list.current?.clientHeight || 0) * 0.7
+      el.scrollIntoView({ block: tall ? 'start' : 'center' })
       el.classList.add('highlight')
       setTimeout(() => el.classList.remove('highlight'), 1800)
     }
@@ -420,6 +496,11 @@ export default function Chat({
     return () => watcher.disconnect()
   }, [page])
   const items = page?.messages || []
+  const source =
+    historic && items.length === 1 && ['user', 'answer', 'archive'].includes(items[0].kind)
+      ? items[0]
+      : undefined
+  const groups = groupReplies(items)
   const empty = !!page && !items.length && !job && !historic
   function select(n: number) {
     choose((a) => (a.includes(n) ? a.filter((i) => i !== n) : a.length < 100 ? [...a, n] : a))
@@ -430,8 +511,8 @@ export default function Chat({
       {empty ? (
         <div className="welcome">
           <Wave />
-          <h1>{t.focus ? t.title : '今天想探索什么？'}</h1>
-          <p>{t.focus || '与研究成员交流，或写下自己的想法。'}</p>
+          <h1>{t.focus ? t.title : '想让我做什么？'}</h1>
+          <p>{t.focus || '直接交代目标就好。想听不同意见时，在开头 @ 多位成员。'}</p>
         </div>
       ) : (
         <div
@@ -452,23 +533,44 @@ export default function Chat({
                   load({ before: items[0].id }, false)
                 }}
               >
-                <ArrowUp size={13} />前 40 条
+                <ArrowUp size={13} />
+                {page.archived ? '翻看迁入前的原始记录' : '前 40 条'}
               </button>
             )}
             {historic && !items.length && <Blank>已到历史开头。</Blank>}
-            {items.map((r, i) => (
-              <div key={r.id}>
-                {(!i || fmtDate(r.ts) !== fmtDate(items[i - 1].ts)) && (
-                  <div className="day">{fmtDate(r.ts)}</div>
-                )}
+            {groups.map(({ rows, folded }, i) => {
+              const focus = rows.some((r) => r.id === jump?.id) ? jump?.at : undefined
+              const messages = rows.map((r) => (
                 <MessageView
+                  key={r.id}
                   r={r}
                   selected={selected.includes(r.id)}
                   choose={() => select(r.id)}
                   dragIds={selected.includes(r.id) ? selected : [r.id]}
                 />
-              </div>
-            ))}
+              ))
+              return (
+                <div key={rows[0].id}>
+                  {(!i || fmtDate(rows[0].ts) !== fmtDate(groups[i - 1].rows[0].ts)) && (
+                    <div className="day">{fmtDate(rows[0].ts)}</div>
+                  )}
+                  {folded && !rows.some((r) => selected.includes(r.id)) ? (
+                    <Opinions
+                      rows={rows}
+                      key={focus}
+                      focus={!!focus}
+                      inspect={() => {
+                        near.current = false
+                      }}
+                    >
+                      {messages}
+                    </Opinions>
+                  ) : (
+                    messages
+                  )}
+                </div>
+              )
+            })}
             {historic && items.length > 0 && (
               <button
                 className="paging"
@@ -479,7 +581,7 @@ export default function Chat({
                 后 40 条<ArrowDown size={13} />
               </button>
             )}
-            {job && !historic && <Live job={job} key={job.batch + '-' + job.round} />}
+            {job && !historic && <Live job={job} key={job.batch + '-' + job.round + '-' + job.phase} />}
           </div>
         </div>
       )}
@@ -508,9 +610,16 @@ export default function Chat({
         </div>
       ) : (
         (historic || changed) && (
-          <button className="selection" onClick={latest}>
-            回到最新 <ArrowDown size={14} />
-          </button>
+          <div className="selection source-actions">
+            {source && (
+              <button onClick={() => draft('#' + source.id + ' ')} title="只将原文编号放入草稿">
+                <Quote size={14} /> 接着问 #{source.id}
+              </button>
+            )}
+            <button onClick={latest}>
+              回到最新 <ArrowDown size={14} />
+            </button>
+          </div>
         )
       )}
       <Composer preset={preset} sent={latest} />

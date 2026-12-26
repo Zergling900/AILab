@@ -30,7 +30,7 @@ def local_name(raw):
     return raw
 
 
-def listing(room, depth=4, limit=240):
+def listing(room, depth=8, limit=240):
     out = []
     for base, dirs, files in os.walk(room, followlinks=False):
         p = Path(base)
@@ -57,6 +57,14 @@ def listing(room, depth=4, limit=240):
             if len(out) >= limit:
                 return out
     return out
+
+
+def locate(room, path):
+    path = local_name(path)
+    with parent_fd(room, path) as (fd, name):
+        if not stat.S_ISREG(os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode):
+            raise ValueError("仅能定位课题目录中的普通文件。")
+    return room / path
 
 
 def digest(text):
@@ -217,6 +225,40 @@ def import_files(store, tid, paths):
     return out
 
 
+def preview_text(emit):
+    """Hide the action envelope in a live preview, including split delimiters.
+
+    Final validation still processes the unmodified response. Buffer only a
+    potential marker at line start, never a whole file or private memo.
+    """
+    markers = ("~~~ailab", "\x60\x60\x60ailab")
+    pending = ""
+    hidden = False
+    beginning = True
+
+    def feed(chunk):
+        nonlocal pending, hidden, beginning
+        if hidden or not chunk:
+            return
+        value = pending + chunk
+        pending = ""
+        out = []
+        for piece in value.splitlines(keepends=True):
+            if beginning:
+                if piece.startswith(markers):
+                    hidden = True
+                    break
+                if any(marker.startswith(piece) for marker in markers):
+                    pending = piece
+                    break
+            out.append(piece)
+            beginning = piece.endswith(("\r", "\n"))
+        if out:
+            emit("".join(out))
+
+    return feed
+
+
 def extract(text):
     """Only an explicit final fenced block may propose an action."""
     match = re.search(r"(?ms)^(~~~|\x60{3})ailab[ \t]*\r?\n(.+?)\n\1\s*\Z", text)
@@ -224,6 +266,9 @@ def extract(text):
         return text, []
     raw = json.loads(match[2])
     actions = raw if isinstance(raw, list) else [raw]
+    if not actions:
+        # Some clients emit a valid empty envelope even on a plain follow-up.
+        return text[: match.start()].strip() or "[skip]", []
     if not 1 <= len(actions) <= 8 or not all(isinstance(x, dict) for x in actions):
         raise ValueError("动作列表必须包含 1 到 8 项。")
     return text[: match.start()].strip() or "已准备工作台修改。", actions

@@ -24,7 +24,7 @@ import { IconButton, Mark } from './bits'
 export default function Sidebar() {
   const { b, t, go, panel, open, modal, change, toast, fail } = useLab()
   const [menu, show] = useState('')
-  const [folded, fold] = useState<string[]>([])
+  const [folded, fold] = useState<Record<string, boolean>>({})
   const [over, setOver] = useState('')
   const [dragging, drag] = useState('')
   const tool = (name: Panel) => open(panel === name ? null : name)
@@ -37,6 +37,16 @@ export default function Sidebar() {
     }
     return groups
   }, [b.topics])
+  const path = useMemo(() => {
+    const parents = new Map(b.topics.map((n) => [n.id, n.parent]))
+    const parts = []
+    for (let p = parents.get(t.id); p; p = parents.get(p)) parts.push(p)
+    return parts.join('/')
+  }, [t.id, b.topics])
+  useEffect(() => {
+    if (path)
+      fold((old) => ({ ...old, ...Object.fromEntries(path.split('/').map((id) => [id, false])) }))
+  }, [path, t.id])
   type Move = { topic: string; ids?: number[] }
   const delivery = useRef<(v: Move, action: string, id?: string) => void>(() => {})
   delivery.current = (v, action, id) => {
@@ -178,7 +188,7 @@ export default function Sidebar() {
   }, [])
   function item(n: NodeInfo, depth = 0): React.ReactNode {
     const kids = children.get(n.id) || []
-    const collapsed = folded.includes(n.id)
+    const collapsed = folded[n.id] ?? (kids.length > 0 && kids.every((k) => k.relation === 'merge'))
     const Icon =
       n.relation === 'merge'
         ? GitMerge
@@ -204,7 +214,7 @@ export default function Sidebar() {
             <button
               className="twisty"
               title={collapsed ? '展开' : '收起'}
-              onClick={() => fold(collapsed ? folded.filter((x) => x !== n.id) : [...folded, n.id])}
+              onClick={() => fold((old) => ({ ...old, [n.id]: !collapsed }))}
             >
               {collapsed ? <ChevronRight /> : <ChevronDown />}
             </button>
@@ -222,8 +232,6 @@ export default function Sidebar() {
             <i className="dot pulse" />
           ) : n.pending > 0 ? (
             <i className="dot pending" />
-          ) : n.open_tasks > 0 ? (
-            <small>{n.open_tasks}</small>
           ) : null}
           <IconButton
             label={'管理 ' + n.title}

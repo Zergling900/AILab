@@ -17,6 +17,7 @@ import {
 import { PanelHeader, IconButton, Blank, Loading } from './bits'
 import { Files } from './Files'
 import { MemoryPanel } from './Memory'
+import Progress from './Progress'
 import { Account, General, Members } from './Settings'
 
 const chunk = 48
@@ -117,7 +118,7 @@ function Tasks({ version }: { version: number }) {
         </button>
       </div>
       {loading && <Loading />}
-      {!loading && !list.length && <Blank>还没有待办。也可以在对话里请成员拆分工作并创建任务。</Blank>}
+      {!loading && !list.length && <Blank>需要时再记一条待办。日常委托直接在对话里说即可。</Blank>}
       {!loading &&
         list.map((x) => (
           <div key={x.id} className="tool-card">
@@ -141,9 +142,11 @@ function Tasks({ version }: { version: number }) {
                 className="compact"
                 value={x.state}
                 onChange={(e) =>
-                  void change('task.state', { topic: x.topic, id: x.id, state: e.target.value }).catch(
-                    fail,
-                  )
+                  void change('task.state', {
+                    topic: x.topic,
+                    id: x.id,
+                    state: e.target.value,
+                  }).catch(fail)
                 }
               >
                 {Object.entries(stages).map(([v, k]) => (
@@ -362,7 +365,11 @@ function Search() {
                 <button
                   className="text-link"
                   onClick={() =>
-                    void call<Page>('messages', { search: q, limit: 25, before: page.messages[0].id })
+                    void call<Page>('messages', {
+                      search: q,
+                      limit: 25,
+                      before: page.messages[0].id,
+                    })
                       .then(results)
                       .catch(fail)
                   }
@@ -479,12 +486,18 @@ export default function Drawer({
   version: number
   dirty: (v: boolean) => void
 }) {
+  const { open } = useLab()
   if (type === 'files') return <Files dirty={dirty} />
   return (
     <>
-      <PanelHeader title={type} />
+      <PanelHeader
+        title={type}
+        back={type === 'tasks' || type === 'knowledge' ? () => open('progress') : undefined}
+      />
       <div className="tool-body">
-        {type === 'tasks' ? (
+        {type === 'progress' ? (
+          <Progress version={version} />
+        ) : type === 'tasks' ? (
           <Tasks version={version} />
         ) : type === 'knowledge' ? (
           <Knowledge version={version} />

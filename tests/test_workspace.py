@@ -28,6 +28,90 @@ class Workspace(unittest.TestCase):
     def call(self, method, **opts):
         return self.app.call(method, {"topic": self.t, **opts})
 
+    def test_guide_bounds_routine_history_without_hiding_the_archive(self):
+        d, tid = self.d, self.t
+        d.post(tid, "我", "user", "旧要求")
+        child = d.new("旧记录", tid)
+        d.link(child, tid, "merge")
+        src = d.post(child, "旧记录", "archive", "specimen-172")
+        g = d.post(tid, "导航", "guide", f"[复核路径](#{src})")
+        view = self.call("messages", timeline=True)
+        self.assertEqual([x["id"] for x in view["messages"]], [g])
+        self.assertTrue(view["more"] and view["archived"])
+        self.assertEqual(self.call("messages", timeline=True, before=g)["messages"][-1]["id"], src)
+        self.assertEqual(
+            self.call("messages", timeline=True, search="specimen")["messages"][0]["id"], src
+        )
+        self.assertEqual(self.call("progress")["guide"], g)
+        self.assertIsNone(self.call("progress")["request"])
+        m = d.members(tid)[0]
+        plain = d.context(tid, "继续", m)
+        self.assertIn("复核路径", plain)
+        self.assertNotIn("specimen-172", plain)
+        self.assertIn("specimen-172", d.context(tid, f"#{src}", m))
+        req = d.post(tid, "我", "user", "新要求", {"batch": "b"})
+        self.assertEqual(self.call("progress")["request"]["id"], req)
+        self.assertEqual([x["id"] for x in self.call("messages", timeline=True)["messages"]], [g, req])
+        d.link(child, None, "root")
+        self.assertFalse(self.call("messages", search=f"#{src}")["messages"])
+
+    def test_deep_file_location_never_follows_a_link_or_opens_binary(self):
+        path = "a/b/c/d/e/f/g/h/figure.pdf"
+        pdf = self.room / path
+        pdf.parent.mkdir(parents=True)
+        pdf.write_bytes(b"%PDF")
+        self.assertIn(path, [x["path"] for x in self.call("files")])
+        with patch("ailab3.app.sys.platform", "darwin"), patch("ailab3.app.subprocess.Popen") as run:
+            self.call("file.locate", path=path)
+            self.assertEqual(run.call_args.args[0], ["/usr/bin/open", "-R", str(pdf)])
+        (self.room / "link").symlink_to(pdf)
+        (self.room / "folder").symlink_to(pdf.parent)
+        for p in ("link", "folder/figure.pdf", "../figure.pdf", "a"):
+            with self.assertRaises((ValueError, OSError)):
+                work.locate(self.room, p)
+
+    def test_progress_only_pairs_current_local_request_and_its_result(self):
+        view = self.call("progress")
+        self.assertIsNone(view["request"])
+        self.assertEqual(view["replies"], [])
+        post = self.d.post
+        req = post(self.t, "我", "user", "查找" * 5000, {"batch": "new", "lead": "a"})
+        post(self.t, "私人", "note", "不应读取", {"batch": "new"})
+        post(self.t, "乙", "answer", "仅供核对", {"part": "advice", "batch": "new"})
+        post(self.t, "甲", "answer", "不同批次", {"part": "lead", "batch": "old"})
+        other = self.d.new("合并")
+        self.d.link(other, self.t, "merge")
+        post(other, "我", "user", "其他课题", {"batch": "new"})
+        post(other, "甲", "answer", "不能串题", {"part": "lead", "batch": "new"})
+        view = self.call("progress")
+        self.assertEqual(view["request"]["id"], req)
+        self.assertEqual(len(view["request"]["body"]), 221)
+        self.assertEqual(view["replies"], [])
+        reply = post(self.t, "甲", "answer", "结果" * 4000, {"part": "lead", "batch": "new"})
+        failed = post(self.t, "工作台", "notice", "已停止", {"batch": "new"})
+        view = self.call("progress")
+        self.assertEqual([r["id"] for r in view["replies"]], [failed, reply])
+        self.assertEqual(len(view["replies"][1]["body"]), 221)
+        post(self.t, "我", "user", "还有问题", {"batch": "next"})
+        self.assertEqual(self.call("progress")["replies"], [])
+        self.assertFalse(self.d.tasks(self.t))
+        self.assertFalse(self.d.usage())
+
+    def test_progress_honors_record_versions_and_shows_each_latest_reply(self):
+        self.d.post(self.t, "我", "user", "讨论", {"batch": "group"})
+        for author in ("甲", "乙", "甲"):
+            self.d.post(self.t, author, "answer", author, {"batch": "group", "member": author})
+        old = self.call("knowledge.add", category="risk", body="旧异议")
+        risk = self.call("knowledge.add", category="risk", body="新异议", previous=old)
+        decision = self.call("knowledge.add", category="decision", body="结论", sources=[self.mid])
+        self.call("knowledge.add", category="question", body="另一个问题")
+        view = self.call("progress")
+        self.assertEqual([r["author"] for r in view["replies"]], ["甲", "乙"])
+        self.assertEqual([c["id"] for c in view["records"]], [decision, risk])
+        self.assertEqual(view["records"][0]["sources"], [self.mid])
+        self.call("knowledge.retire", id=risk)
+        self.assertEqual([c["id"] for c in self.call("progress")["records"]], [decision])
+
     def test_changed_after_proposal(self):
         name = "src/a.txt"
         base = self.call("file.write", path=name, text="one", hash="absent")

@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
 from ailab3.store import Store, encode
 from ailab3.knowledge import add
+from ailab3.app import App
 
 
 def timing(f, n=15):
@@ -81,6 +82,36 @@ def bench(n):
         s.close()
 
 
+def progress(n):
+    """A short exchange followed by a large import must remain easy to find."""
+    with tempfile.TemporaryDirectory() as home:
+        app = App(home)
+        s = app.db
+        tid = s.tree()[0]["id"]
+        s.post(tid, "我", "user", "问题", {"batch": "b", "lead": "a"})
+        s.post(tid, "乙", "answer", "已核对", {"batch": "b", "part": "advice"})
+        s.post(tid, "甲", "answer", "已回答", {"batch": "b", "part": "lead"})
+        with s.tx():
+            s.c.executemany(
+                "INSERT INTO messages(topic,author,kind,body,ts) VALUES(?,?,?,?,?)",
+                (
+                    (tid, "样本", "archive", str(i) + "示例文本用于压力测试" * 25, i + 10)
+                    for i in range(n)
+                ),
+            )
+
+        def view():
+            return app.call("progress", {"topic": tid})
+
+        assert [r["body"] for r in view()["replies"]] == ["已回答"]
+        print(
+            json.dumps(
+                dict(imported=n, progress_ms=timing(view), progress_bytes=len(encode(view()).encode()))
+            )
+        )
+        app.close()
+
+
 def panels():
     with tempfile.TemporaryDirectory() as home:
         store = Store(home)
@@ -107,6 +138,8 @@ def panels():
 
 
 if __name__ == "__main__":
-    for count in sys.argv[1:] or ["1000", "100000"]:
+    counts = sys.argv[1:] or ["1000", "100000"]
+    for count in counts:
         bench(int(count))
     panels()
+    progress(max(map(int, counts)))

@@ -70,8 +70,85 @@ def review(db, chat, topic, ids):
     print("PASS: independent first round, retrieved early source, peer reference in second round")
 
 
-def main(keys, cross_check=False):
-    assert set(keys) <= {"gpt", "claude", "gemini"}
+def handoff(db, chat, topic, members):
+    """One short independent read per helper, one deliverable and a private-to-lead follow-up."""
+    if len(members) < 2:
+        raise ValueError("协作至少需要两家订阅。")
+    ids = [m["id"] for m in members]
+    record = db.post(
+        topic,
+        "样例",
+        "archive",
+        "无关的占位行。\n" * 700
+        + "标定窗口：A = 4.11 eV，B = 5.74 eV。每组仅测量一次。\n"
+        + "另一个无关片段。\n" * 930
+        + "校正仅用于 A 和 B 的差值，不适用于其他试样。",
+    )
+    db.post(topic, "样例", "archive", "另一个标定窗口的数据为 A=8.0，B=18.0。")
+    address = " ".join("@" + m["name"] for m in members)
+    chat.send(
+        topic,
+        f"{address} 仅凭 #{record} 中的「标定窗口」，核对 B−A 和统计结论的限制。"
+        "两句以内，注明来源。请主答把差值与限制写进 brief.md，先交我看。无需工具。",
+        ids,
+        lead=ids[0],
+        previewed=True,
+    )
+    wait(chat)
+    first = db.page(topic, after=record + 1)["messages"]
+    for r in first:
+        if r["kind"] != "user":
+            m = r["meta"]
+            print(
+                r["author"],
+                r["kind"],
+                m.get("part"),
+                redact(r["body"])[:260],
+                m.get("stats"),
+                m.get("chars"),
+                m.get("warnings"),
+                flush=True,
+            )
+    answers = [r for r in first if r["kind"] == "answer"]
+    assert len(answers) == len(ids)
+    lead = answers[-1]
+    assert lead["meta"]["part"] == "lead"
+    assert lead["meta"]["member"] == ids[0]
+    assert set(lead["meta"]["opinions"]) == {r["id"] for r in answers[:-1]}
+    for r in answers:
+        assert record in r["meta"]["trace"]["messages"]
+        assert record + 1 not in r["meta"]["trace"]["messages"]
+        if r is not lead:
+            assert r["meta"]["part"] == "advice"
+            assert not set(r["meta"]["trace"]["messages"]).intersection(lead["meta"]["opinions"])
+    edits = db.all("SELECT mid,status,json_extract(action,'$.path') AS path FROM approvals")
+    assert edits == [{"mid": lead["id"], "status": "pending", "path": "brief.md"}], edits
+    assert not db.tasks(topic) and not (db.room(topic) / "brief.md").exists()
+    assert db.recent_exchange(topic)["replies"][0]["id"] == lead["id"]
+    req = chat.send(topic, "继续。刚才的差值是多少？仅答数值和单位，不做修改。", ids[:1])
+    wait(chat)
+    follow = db.page(topic, after=req)["messages"]
+    assert len(follow) == 1, [r["kind"] for r in follow]
+    f = follow[0]
+    print(
+        "follow-up",
+        f["author"],
+        redact(f["body"])[:150],
+        f["meta"].get("stats"),
+        f["meta"].get("chars"),
+        f["meta"].get("resumed"),
+        flush=True,
+    )
+    assert f["meta"]["member"] == ids[0] and f["meta"]["resumed"]
+    assert "1.63" in f["body"] and not f["meta"]["warnings"] and "ailab" not in f["body"]
+    assert not db.tasks(topic)
+    assert len(db.all("SELECT id FROM calls")) == len(ids) + 1
+    print("PASS: one call per member, one pending file, no tasks, single resumed follow-up")
+
+
+def main(keys, cross_check=False, coordinated=False):
+    if not set(keys) <= {"gpt", "claude", "gemini"}:
+        raise ValueError("Only subscription clients are allowed.")
     with tempfile.TemporaryDirectory(prefix="lab3-scenario-") as scratch:
         db = Store(scratch)
         chat = Chat(db, Quota(), lambda *args: None)
@@ -79,6 +156,8 @@ def main(keys, cross_check=False):
         members = [m for m in db.members(topic) if m["provider"] in keys]
         ids = [m["id"] for m in members]
         try:
+            if coordinated:
+                return handoff(db, chat, topic, sorted(members, key=lambda m: keys.index(m["provider"])))
             if cross_check:
                 return review(db, chat, topic, ids)
             chat.send(topic, "合成示例。请记下试样代号 LN-2076。不要使用任何工具，仅回复这个代号。", ids)
@@ -132,8 +211,10 @@ if __name__ == "__main__":
         choices=["gpt", "claude", "gemini"],
         help="Calls the selected real subscriptions.",
     )
-    parser.add_argument(
-        "--review", action="store_true", help="Run two rounds on synthetic measurements."
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--handoff", action="store_true", help="One deliverable, first client leads. One follow-up."
     )
+    mode.add_argument("--review", action="store_true", help="Run two rounds on synthetic measurements.")
     args = parser.parse_args()
-    main(args.providers, args.review)
+    main(args.providers, args.review, args.handoff)

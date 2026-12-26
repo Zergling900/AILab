@@ -15,7 +15,10 @@ import {
 import { useLab, type Member } from './api'
 import { Badge, IconButton, Toggle } from './bits'
 
-type Props = { preset?: { s?: string; file?: string; note?: boolean; tick: number }; sent: () => void }
+type Props = {
+  preset?: { s?: string; file?: string; note?: boolean; tick: number }
+  sent: () => void
+}
 
 function address(text: string, members: Member[]) {
   let rest = text.trimStart()
@@ -46,28 +49,39 @@ export default function Composer({ preset, sent }: Props) {
   const candidates = t.members.filter((m) => m.enabled && b.providers[m.provider]?.available)
   const [ids, select] = useState<string[]>(() => {
     const current = localStorage.getItem('recipient-' + t.id)
-    return [candidates.find((m) => m.id === current)?.id || candidates[0]?.id || ''].filter(Boolean)
+    // Never redirect a follow-up to another provider just because a client went offline.
+    if (current) return candidates.some((m) => m.id === current) ? [current] : []
+    return candidates.length ? [candidates[0].id] : []
   })
   const [text, set] = useState(() => localStorage.getItem(k) || '')
   const [files, attach] = useState<string[]>([])
   const [note, notes] = useState(() => localStorage.getItem('local-' + k) === '1')
-  const [auto, allow] = useState(false)
-  const [rounds, repeat] = useState(1)
+  const [authorized, allow] = useState('')
+  const [rounds, repeat] = useState(0)
   const [menu, show] = useState('')
   const [busy, wait] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   const locked = useRef(false)
   const composing = useRef(false)
   const { tokens, unknown } = address(text, t.members)
-  const named = t.members.filter((m) => tokens.includes(m.name.toLowerCase()))
-  const all = tokens.some((x) => ['all', '全部', '全体', '所有人'].includes(x))
-  const picked = t.members.filter((m) => m.enabled && ids.includes(m.id))
-  const recipients = all ? t.members.filter((x) => x.enabled) : named.length ? named : picked
+  const enabled = t.members.filter((m) => m.enabled)
+  const named = tokens.flatMap((token) => {
+    const member = t.members.find((m) => m.name.toLowerCase() === token)
+    return member ? [member] : enabled
+  })
+  const picked = ids.flatMap((id) => enabled.filter((m) => m.id === id))
+  const recipients = tokens.length ? [...new Set(named)] : picked
   const multi = recipients.length > 1
+  const together = multi && !note && rounds === 0
+  const audience = recipients.map((m) => m.name)
+  const preview = together
+    ? audience[0] + ' 主答 · ' + audience.slice(1).join('、') + ' 先独立核对'
+    : audience.join('、') + (rounds > 1 ? ' 互评' : ' 各自答复')
   const disabled = recipients.find((m) => !m.enabled || !b.providers[m.provider]?.available)
   const paid = recipients.some((m) => m.provider === 'deepseek')
-  const turns = multi ? rounds : 1
-  const direct = auto && !multi && !note
+  const turns = multi ? Math.max(1, rounds) : 1
+  const sole = !unknown && !note && !multi ? recipients[0]?.id : undefined
+  const direct = !!sole && authorized === sole
   const label = note
     ? '笔记'
     : unknown
@@ -75,17 +89,20 @@ export default function Composer({ preset, sent }: Props) {
       : recipients.length === 1
         ? recipients[0].name
         : multi
-          ? recipients.length + ' 人讨论'
+          ? recipients.length + (together ? ' 人协作' : ' 人讨论')
           : '选择成员'
   useEffect(() => {
     if (!preset) return
     if (preset.file) {
+      if (note) {
+        toast('笔记仅保存在本机。要发送附件，请先切换到对话。')
+        return
+      }
       const f = preset.file
       attach((fs) => (fs.includes(f) ? fs : fs.length < 5 ? [...fs, f] : fs))
-      notes(false)
     } else if (preset.s !== undefined) {
       set((s) => (s ? s + '\n' + preset.s : preset.s || ''))
-      notes(!!preset.note)
+      if (preset.note) notes(true)
     }
     area.current?.focus()
   }, [preset])
@@ -104,14 +121,15 @@ export default function Composer({ preset, sent }: Props) {
     }
   }, [text, k, note])
   useEffect(() => {
-    if (multi || note) allow(false)
-  }, [multi, note])
+    if (!direct) allow('')
+    if (note) attach([])
+  }, [direct, note])
   function choose(m: Member) {
     const enabled = ids.includes(m.id)
-    const next = enabled ? ids.filter((i) => i !== m.id) : [...ids, m.id]
+    const next = note ? [m.id] : enabled ? ids.filter((i) => i !== m.id) : [...ids, m.id]
     select(next)
     notes(false)
-    if (next.length === 1) localStorage.setItem('recipient-' + t.id, next[0])
+    if (!tokens.length && next.length === 1) localStorage.setItem('recipient-' + t.id, next[0])
   }
   async function submit(paying = false) {
     if (busy || locked.current || job || !text.trim() || composing.current) return
@@ -154,16 +172,23 @@ export default function Composer({ preset, sent }: Props) {
         recipients: note ? [] : recipients.map((m) => m.id),
         previewed: true,
         auto: direct,
+        lead: together ? recipients[0].id : undefined,
         rounds: note ? 1 : turns,
         note,
         files: note ? [] : files,
         paid: paying,
       })
-      localStorage.removeItem(k)
       set('')
       attach([])
-      allow(false)
-      repeat(1)
+      allow('')
+      repeat(0)
+      if (!note) select([recipients[0].id])
+      try {
+        localStorage.removeItem(k)
+        if (!note) localStorage.setItem('recipient-' + t.id, recipients[0].id)
+      } catch {
+        toast('消息已发送，当前设备无法记住这次选择。')
+      }
       if (note) notes(false)
       await sync()
       sent()
@@ -178,6 +203,12 @@ export default function Composer({ preset, sent }: Props) {
   return (
     <div className="composer-box">
       <div className="composer">
+        {multi && !note && (
+          <div className="address-preview">
+            <span>{preview}</span>
+            <span>{paid ? '含付费 API · ' : ''}修改先审阅</span>
+          </div>
+        )}
         {files.length > 0 && !note && (
           <div className="attached">
             {files.map((f) => (
@@ -217,7 +248,7 @@ export default function Composer({ preset, sent }: Props) {
               ? '写下本机笔记…'
               : job
                 ? '可以先写下一个问题…'
-                : '提出问题、请成员修改文件，或在开头用 @ 点名…'
+                : '直接说想做什么，或在开头用 @ 邀请成员…'
           }
         />
         <div className="compose-bar">
@@ -233,19 +264,21 @@ export default function Composer({ preset, sent }: Props) {
             ) : recipients[0] ? (
               <Badge small provider={recipients[0].provider} name={label} />
             ) : null}
-            {label}
+            <span className="recipient-name">{label}</span>
             <ChevronDown size={13} />
           </button>
-          <IconButton label="附上课题文本" onClick={() => open('files')}>
+          <IconButton label="附上课题文本" disabled={note} onClick={() => open('files')}>
             <Paperclip />
           </IconButton>
           <div className="fill" />
           {multi && !note && (
             <span className="hint">
-              {turns} 轮 · 最多 {recipients.length * turns} 次
+              {together
+                ? '计划 ' + recipients.length + ' 次'
+                : turns + ' 轮 · 最多 ' + recipients.length * turns + ' 次'}
             </span>
           )}
-          {!multi && !note && (
+          {sole && (
             <button className={'policy ' + (direct ? 'direct' : '')} onClick={() => show('access')}>
               {direct ? (
                 <>
@@ -298,6 +331,7 @@ export default function Composer({ preset, sent }: Props) {
                     本次发给
                     <span className="fill" />
                     <button
+                      disabled={!!tokens.length && !note}
                       onClick={() => {
                         select(candidates.filter((m) => m.provider !== 'deepseek').map((m) => m.id))
                         notes(false)
@@ -312,7 +346,7 @@ export default function Composer({ preset, sent }: Props) {
                       <button
                         key={m.id}
                         onClick={() => choose(m)}
-                        disabled={!b.providers[m.provider]?.available}
+                        disabled={(!note && tokens.length > 0) || !b.providers[m.provider]?.available}
                       >
                         <Badge name={m.name} provider={m.provider} small />
                         <b>{m.name}</b>
@@ -322,7 +356,8 @@ export default function Composer({ preset, sent }: Props) {
                             : '未找到客户端'}
                         </span>
                         <div className="fill" />
-                        {ids.includes(m.id) && !note && <Check />}
+                        {together && m === recipients[0] && <span className="tiny">主答</span>}
+                        {recipients.includes(m) && !note && <Check />}
                       </button>
                     ))}
                   <hr />
@@ -346,13 +381,17 @@ export default function Composer({ preset, sent }: Props) {
                     <Users />
                     管理成员与模型
                   </button>
-                  {(all || named.length > 0) && <small>消息开头的 @ 点名优先。</small>}
+                  <small>
+                    {tokens.length
+                      ? '请直接编辑开头的 @ 名单，首位主答。'
+                      : '多人默认由首位主答。下一条只发给首位。'}
+                  </small>
                 </>
               ) : multi ? (
                 <>
-                  <b>同一轮独立阅读，下一轮交流</b>
+                  <b>答复方式</b>
                   <div className="segments">
-                    {[1, 2, 3].map((n) => (
+                    {[0, 1, 2, 3].map((n) => (
                       <button
                         key={n}
                         className={rounds === n ? 'on' : ''}
@@ -361,15 +400,21 @@ export default function Composer({ preset, sent }: Props) {
                           show('')
                         }}
                       >
-                        {n} 轮
+                        {['一份答复', '各自答', '2 轮', '3 轮'][n]}
                       </button>
                     ))}
                   </div>
-                  <small>只剩一位有补充时提前结束。修改先审阅。</small>
+                  <small>
+                    一份答复由首位汇总，保留每个人的原话。多轮从第二轮开始互评。下一条只发给首位。
+                  </small>
                 </>
               ) : (
                 <>
-                  <Toggle label="本轮允许直接修改" on={auto} change={allow} />
+                  <Toggle
+                    label="本轮允许直接修改"
+                    on={direct}
+                    change={(on) => allow(on && sole ? sole : '')}
+                  />
                   <small>
                     仅用于下一条单人消息。可更新本课题、任务、新文件和附上的文本。研究状态仍需确认。不会向终端输入命令。
                   </small>
@@ -384,7 +429,7 @@ export default function Composer({ preset, sent }: Props) {
           ? '本机笔记 · 仅在引用或置顶时发给成员'
           : job
             ? '讨论进行中 · 关闭窗口后继续'
-            : (files.length ? '附上的文本将发给所选模型' : '引用原文 #编号　现状 K编号　任务 T编号') +
+            : (files.length ? '所选成员可读附件' : multi ? '下一条只发给 ' + audience[0] : '回车发送') +
               '　·　Shift ↵ 换行'}
       </div>
     </div>

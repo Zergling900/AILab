@@ -1,0 +1,253 @@
+/* A compact conversation is also the entry point to the full research record. */
+.selection.source-actions {
+  gap: 12px;
+  padding: 2px 8px;
+}
+.source-actions button {
+  gap: 5px;
+  font-weight: 500;
+}
+.markdown .source-jump {
+  display: inline;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 34%, transparent);
+  text-underline-offset: 3px;
+}
+
+.progress-link {
+  display: flex;
+  align-items: center;
+  padding: 6px 8px;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.progress-link.active,
+.tag.lead {
+  background: var(--tint);
+  color: var(--blue);
+}
+.address-preview {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 2px;
+  justify-content: space-between;
+  padding: 0 6px 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--stroke);
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.address-preview span:first-child {
+  color: var(--blue);
+}
+.address-preview span:last-child {
+  white-space: nowrap;
+}
+.menu-access {
+  width: min(340px, calc(100% - 50px));
+  max-width: 100%;
+}
+.menu-access .segments button {
+  padding: 5px 6px;
+  white-space: nowrap;
+}
+.menu-who > small {
+  display: block;
+  max-width: 295px;
+  padding: 5px 9px;
+  color: var(--muted);
+}
+.who > .recipient-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.opinions {
+  margin: 6px 0 0 8px;
+  color: var(--text);
+}
+.opinions summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.opinions summary span:first-of-type,
+.opinions summary svg {
+  flex: none;
+}
+.opinions summary::-webkit-details-marker {
+  display: none;
+}
+.opinions summary:hover {
+  background: var(--hover);
+}
+.opinions[open] summary svg:first-child {
+  transform: rotate(90deg);
+}
+.opinions summary svg:last-child {
+  color: var(--notice);
+}
+.opinions[open] {
+  padding-left: 10px;
+  border-left: 2px solid var(--outline);
+}
+.opinions .message-main {
+  font-size: 14px;
+}
+.progress-body section {
+  padding: 4px 0 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--stroke);
+}
+.progress-body .subhead {
+  margin-bottom: 8px;
+}
+.progress-pending,
+.progress-nav button,
+.exchange-entry,
+.exchange-entry > span:first-child {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.progress-pending,
+.progress-nav button,
+.exchange-entry {
+  padding: 9px 10px;
+  border-radius: 9px;
+}
+.progress-pending {
+  color: var(--notice);
+  background: var(--attention);
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.exchange-entry {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.exchange-entry > span:first-child {
+  color: var(--muted);
+  font-size: 12px;
+  justify-content: space-between;
+}
+.exchange-entry time {
+  color: var(--hint);
+  flex: none;
+  font-size: 11px;
+}
+.exchange-entry > span {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.progress-body .continue-link {
+  gap: 5px;
+  margin: 6px 10px 0;
+}
+.progress-record {
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+}
+.progress-record .plain {
+  margin: 5px 0;
+}
+.progress-record .text-link {
+  margin-right: 8px;
+  font-size: 12px;
+}
+.progress-nav button {
+  color: var(--text);
+}
+@container (max-width:620px) {
+  .message-head {
+    position: relative;
+    gap: 6px;
+  }
+  .message-head .row-actions {
+    position: absolute;
+    right: 0;
+    z-index: 1;
+    background: var(--surface);
+    border-radius: 7px;
+    pointer-events: none;
+  }
+  .message:hover .row-actions,
+  .message:focus-within .row-actions {
+    pointer-events: auto;
+  }
+  .compose-bar .hint {
+    display: block;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .who {
+    max-width: 34%;
+  }
+}
+@container (max-width:410px) {
+  .compose-bar {
+    gap: 3px;
+  }
+  .compose-bar .policy {
+    padding: 3px;
+  }
+  .menu-access .segments {
+    flex-wrap: wrap;
+  }
+  .menu-access .segments button {
+    flex-basis: 44%;
+  }
+  .who {
+    padding: 4px;
+    gap: 4px;
+  }
+  .message-head time {
+    display: none;
+  }
+}
+@media (max-width: 920px) {
+  .progress-link span {
+    display: none;
+  }
+}
+
+.message-tools {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  margin: 0 0 5px -4px;
+}
+.message-tools button {
+  gap: 4px;
+  border-radius: 6px;
+  padding: 4px;
+  color: var(--blue);
+  font-size: 12px;
+}
+@container (max-width:470px) {
+  .message-head .row-actions .icon-btn:last-child {
+    display: inline-flex;
+  }
+  .message-head .tag.lead {
+    display: inline-flex;
+  }
+}

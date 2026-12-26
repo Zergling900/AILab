@@ -115,6 +115,135 @@ class Discussion(unittest.TestCase):
             self.assertTrue(expected.issubset(set(trace["clipped"])))
             self.assertIn(original, trace["messages"])
 
+    def test_mutual_review_preserves_objection_and_ending_of_long_replies(self):
+        def answer(m, p, s, stop):
+            if s:
+                return reply("OK")
+            return reply("开始条件 " + "甲" * 4720 + "关键异议 ZYX1050" + "乙" * 4200 + "结尾R93")
+
+        self.answer = answer
+        self.send("互评", self.ids[:2], rounds=2)
+        second = [p for m, p, s in self.calls if s]
+        self.assertEqual(len(second), 2)
+        for p in second:
+            for term in ("开始条件", "关键异议 ZYX1050", "结尾R93", "截断"):
+                self.assertIn(term, p)
+
+    def test_one_lead_collects_independent_advice_without_extra_calls_or_helper_edits(self):
+        def answer(m, prompt, sid, stop):
+            if m["provider"] == "claude":
+                return reply(
+                    "保留异议，给出方案。\n~~~ailab\n"
+                    '[{"op":"write","path":"plan.md","text":"proposal"}]\n~~~',
+                    "claude",
+                    "session-lead",
+                )
+            if m["provider"] == "gpt":
+                return reply("核查结果X。" + action({"op": "task", "title": "不应创建"}))
+            return reply("背景甲" * 1660 + "反例 DATA8953", "gemini")
+
+        self.answer = answer
+        order = [self.ids[1], self.ids[0], self.ids[2]]
+        request = self.send("@Claude @GPT @Gemini 帮我写份方案", order, lead=order[0], previewed=True)
+        self.assertEqual(len(self.calls), 3)
+        for m, p, _ in self.calls[:2]:
+            self.assertIn("仅本次独立", p)
+            self.assertNotIn("DATA8953", p)
+            self.assertNotIn("核查结果X", p)
+        m, p, _ = self.calls[-1]
+        self.assertEqual(m["id"], order[0])
+        self.assertIn("核查结果X", p)
+        self.assertIn("DATA8953", p)
+        self.assertNotIn("不应创建", p)
+        self.assertIn("仅本次由你主答", p)
+        rows = self.kinds("answer")
+        self.assertEqual([x["meta"]["part"] for x in rows], ["advice", "advice", "lead"])
+        meta = rows[-1]["meta"]
+        self.assertEqual(set(meta["opinions"]), {x["id"] for x in rows[:2]})
+        self.assertEqual(meta["trace"]["request"], request)
+        self.assertNotIn("_opinion_room", meta["trace"])
+        self.assertEqual(len(self.d.summary(self.t)["approvals"]), 1)
+        self.assertFalse(self.d.tasks(self.t))
+        self.assertFalse((self.d.room(self.t) / "plan.md").exists())
+        self.answer = lambda *_: reply("继续")
+        self.send("继续", order[:1])
+        self.assertEqual(self.calls[-1][2], "session-lead")
+        self.assertNotIn("DATA8953", self.calls[-1][1])
+        self.assertNotIn("核查结果X", self.calls[-1][1])
+        self.send(f"请重读 #{rows[0]['id']}", order[:1])
+        self.assertIn(rows[0]["id"], self.kinds("answer")[-1]["meta"]["trace"]["messages"])
+
+    def test_real_empty_action_trailer_is_not_shared_as_an_error_or_opinion(self):
+        raw = "1.63 eV\n\n~~~ailab\n[]\n~~~"
+        self.answer = lambda *_: reply(raw)
+        self.send("继续。只要数值和单位。")
+        turn = self.kinds("answer")[0]
+        self.assertEqual(turn["body"], "1.63 eV")
+        self.assertFalse(turn["meta"]["warnings"])
+        self.answer = lambda *_: reply("[skip]\n~~~ailab\n[]\n~~~")
+        self.send("还有补充吗？", self.ids[:2], rounds=2)
+        self.assertEqual(len(self.kinds("skip")), 2)
+        self.assertEqual(len(self.calls), 3)
+        self.assertFalse(self.d.summary(self.t)["approvals"])
+
+    def test_advisory_failure_and_skip_do_not_count_as_agreement(self):
+        def answer(m, p, s, c):
+            if m["provider"] == "gemini":
+                raise RuntimeError("synthetic client failure")
+            return reply("[skip]" if m["provider"] == "claude" else "保留不确定性")
+
+        self.answer = answer
+        self.send("交给你处理", self.ids, lead=self.ids[0])
+        self.assertEqual(len(self.calls), 3)
+        p = self.calls[-1][1]
+        self.assertIn("Claude：跳过", p)
+        self.assertIn("Gemini：未能回复", p)
+        self.assertNotIn("synthetic client failure", p)
+        self.assertEqual(self.kinds("error")[0]["meta"]["part"], "advice")
+        self.assertEqual(self.kinds("answer")[0]["meta"]["opinions"], [])
+
+    def test_frozen_lead_and_expired_session_both_retain_advice(self):
+        self.send("第一条")
+
+        def answer(m, p, s, stop):
+            if m["provider"] == "claude":
+                self.d.post(self.t, "其他人", "answer", "不得混入的材料")
+                return reply("反例D76", "claude")
+            if s:
+                raise RuntimeError("no rollout found for thread")
+            return reply("新会话继续")
+
+        self.answer = answer
+        self.send("请协作", self.ids[:2], lead=self.ids[0])
+        self.assertEqual(len(self.calls), 4)
+        for m, p, _ in self.calls[2:]:
+            self.assertEqual(m["id"], self.ids[0])
+            self.assertNotIn("不得混入的材料", p)
+            self.assertEqual(p.count("反例D76"), 1)
+        self.assertFalse(self.kinds("error"))
+
+    def test_invalid_lead_and_daily_budget_block_before_any_call(self):
+        with self.assertRaisesRegex(ValueError, "协作"):
+            self.send("@Claude @GPT 核对", self.ids[:2], lead=self.ids[0])
+        with self.assertRaisesRegex(ValueError, "协作"):
+            self.send("核对", self.ids, lead=self.ids[0], rounds=2)
+        self.d.set_pref("daily", 2)
+        with self.assertRaisesRegex(ValueError, "剩余"):
+            self.send("改稿", self.ids, lead=self.ids[0])
+        self.assertFalse(self.calls)
+        self.assertFalse(self.kinds("user"))
+
+    def test_stopping_during_advice_never_starts_the_lead(self):
+        def answer(*_):
+            self.app.call("stop", {"topic": self.t})
+            return reply("不要采纳")
+
+        self.answer = answer
+        self.send("停止前的请求", self.ids[:2], lead=self.ids[0])
+        self.assertEqual([x[0]["id"] for x in self.calls], self.ids[1:2])
+        self.assertFalse(self.kinds("answer"))
+        self.assertIn("停止", self.kinds("notice")[-1]["body"])
+
     def test_repeat_attachment_only_for_lost_session(self):
         (self.d.room(self.t) / "log.md").write_text("FILE_ONCE_42" * 180)
 
@@ -277,7 +406,8 @@ class Discussion(unittest.TestCase):
     def test_review_gate_and_invalid_action(self):
         self.answer = lambda *_: reply(
             action(
-                {"op": "task", "title": "准备"}, {"op": "write", "path": "lib/tool.py", "text": "x=1"}
+                {"op": "task", "title": "准备"},
+                {"op": "write", "path": "lib/tool.py", "text": "x=1"},
             )
         )
         self.send()

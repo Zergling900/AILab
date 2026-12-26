@@ -35,7 +35,8 @@ class PacketTest(unittest.TestCase):
         current = self.d.post(self.t, "我", "user", "同一请求不放入资料")
         self.d.set_pref("context", 3000)
         data = self.pack(
-            f"请核对#{one}与#{two}，参考#{one}，找不到#1234522，a[123]、x#4不是引用", current=current
+            f"请核对#{one}与#{two}，参考#{one}，找不到#1234522，a[123]、x#4不是引用",
+            current=current,
         )
         self.assertLessEqual(len(data), 3000)
         self.assertIn("原始强度 6.7", data)
@@ -159,3 +160,40 @@ class PacketTest(unittest.TestCase):
         self.fill()
         self.assertEqual(self.d.page(self.t, search="原文可直接查")["messages"][0]["id"], one)
         self.assertIn("原文可直接查", self.pack(f"请查#{one}"))
+
+    def test_number_and_keyword_search_the_same_source_instead_of_a_newer_document(self):
+        for length in (3600, 6000, 12000):
+            for offset in (0, length // 2, length - 20):
+                with self.subTest(length=length, offset=offset):
+                    content = "原" * offset + "粒子校验项 ALPHA-7" + "末" * (length - offset - 13)
+                    row = self.d.post(self.t, "甲", "archive", content)
+                    other = self.d.post(self.t, "乙", "archive", "粒子校验项 BETA-8")
+                    packet = self.pack(f"请提取 #{row} 中「粒子校验项」的值")
+                    self.assertIn("ALPHA-7", packet)
+                    self.assertNotIn("BETA-8", packet)
+                    self.assertEqual(self.trace["messages"], [row])
+                    self.assertNotIn(other, self.trace["messages"])
+                    self.assertEqual(self.trace["clipped"], [row])
+                    self.assertLessEqual(len(packet), 3600)
+                    self.assertEqual(self.d.visible(self.t, row)["body"], content)
+
+    def test_two_anchors_without_fts_and_no_fallback_for_missing_source(self):
+        self.d.fts = False
+        self.d.set_pref("context", 3000)
+        a = self.d.post(
+            self.t,
+            "甲",
+            "archive",
+            "始" * 3400 + "峰值复核 7.362" + "中" * 5900 + "入射条件 27.5" + "末" * 4000,
+        )
+        b = self.d.post(self.t, "乙", "archive", "其他条件 偷换为37.8")
+        self.d.pin(self.t, b, True)
+        data = self.pack(f"请查 #{a} 里的「峰值复核」和「入射条件」")
+        self.assertIn("7.362", data)
+        self.assertIn("27.5", data)
+        self.assertLessEqual(len(data), 3000)
+        for n in (a, 9099):
+            data = self.pack(f"请查 #{n} 里的「其他条件」")
+            self.assertNotIn("37.8", data)
+            self.assertNotIn(b, self.trace["messages"])
+        self.assertIn("#9099", self.trace["missing"])

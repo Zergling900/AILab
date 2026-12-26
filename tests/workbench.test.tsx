@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, it, vi, expect } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Lab, type Context, type Member, type Modal } from '../src/api'
+import { Lab, type Context, type Member, type Modal, type Message } from '../src/api'
+import Chat, { groupReplies } from '../src/Chat'
+import { invoke } from '@tauri-apps/api/core'
 import Composer from '../src/Composer'
 import { Files } from '../src/Files'
 import Markdown from '../src/Markdown'
 import Drawer from '../src/Drawer'
+import Sidebar from '../src/Sidebar'
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 const members: Member[] = (['gpt', 'claude', 'gemini', 'deepseek'] as const).map((provider, i) => ({
   provider,
@@ -23,9 +28,13 @@ function mockLab() {
   const toast = vi.fn()
   const fail = vi.fn()
   const open = vi.fn()
+  const draft = vi.fn()
+  const go = vi.fn()
   const ctx = {
     b: { providers: Object.fromEntries(members.map((m) => [m.provider, { available: true }])) },
-    t: { id: 'lab', members },
+    t: { id: 'lab', members, approvals: [] },
+    draft,
+    go,
     call,
     modal,
     sync,
@@ -33,7 +42,7 @@ function mockLab() {
     fail,
     open,
   } as unknown as Context
-  return { ctx, call, modal, sync, toast, fail, open }
+  return { ctx, call, modal, sync, toast, fail, open, draft, go }
 }
 function composer(preset?: { file: string; tick: number }) {
   const test = mockLab()
@@ -56,7 +65,230 @@ afterEach(() => {
   cleanup()
 })
 
+describe('对话与进展', () => {
+  it('从导航跳至旧记录后可直接引用，回到最新不会带入旧任务或发送消息', async () => {
+    const { ctx, call, draft } = mockLab()
+    const msg = {
+      topic: 'lab',
+      id: 12,
+      author: '旧资料',
+      ts: 1,
+      meta: {},
+      kind: 'archive',
+      body: '早期记录',
+    }
+    const guide = { ...msg, id: 35, author: '研究导航', kind: 'guide', body: '[早期记录](#12)' }
+    call.mockResolvedValue({ messages: [msg], more: false })
+    vi.mocked(invoke).mockResolvedValue({ messages: [guide], archived: true, more: true })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const scroll = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      const ui = render(
+        <Lab.Provider value={ctx}>
+          <Chat version={1} jump={{ id: 12, at: 1 }} />
+        </Lab.Provider>,
+      )
+      fireEvent.click(await screen.findByRole('button', { name: '接着问 #12' }))
+      expect(draft).toHaveBeenCalledExactlyOnceWith('#12 ')
+      expect(call).toHaveBeenCalledExactlyOnceWith('messages', { search: '#12' })
+      fireEvent.click(screen.getByText('回到最新'))
+      expect(await screen.findByText('翻看迁入前的原始记录')).toBeTruthy()
+      expect(screen.queryByText('接着问 #12')).toBeNull()
+      expect(call).toHaveBeenCalledTimes(1)
+      ui.unmount()
+    } finally {
+      Element.prototype.scrollIntoView = scroll
+      vi.unstubAllGlobals()
+      vi.mocked(invoke).mockReset()
+    }
+  })
+  it('导航只跳到当前课题内的原文编号', () => {
+    const { ctx, go, call } = mockLab()
+    render(
+      <Lab.Provider value={ctx}>
+        <Markdown value="[原始记录](#17) [无效](#17x)" />
+      </Lab.Provider>,
+    )
+    fireEvent.click(screen.getByText('原始记录'))
+    fireEvent.click(screen.getByText('无效'))
+    expect(go).toHaveBeenCalledExactlyOnceWith('lab', 17)
+    expect(call).not.toHaveBeenCalled()
+  })
+
+  it('合并的旧课题默认收拢，展开后可以访问原课题，普通分支仍可见', () => {
+    const { ctx, go } = mockLab()
+    Object.assign(ctx.b, {
+      busy: [],
+      topics: [
+        { id: 'lab', title: '主线', parent: null, relation: 'root' },
+        { id: 'child', title: '旧课题', parent: 'lab', relation: 'merge' },
+        { id: 'second', title: '另一个方向', parent: null, relation: 'root' },
+        { id: 'branch', title: '新分支', parent: 'second', relation: 'branch' },
+      ],
+    })
+    render(
+      <Lab.Provider value={ctx}>
+        <Sidebar />
+      </Lab.Provider>,
+    )
+    expect(screen.queryByText('旧课题')).toBeNull()
+    expect(screen.getByText('新分支')).toBeTruthy()
+    fireEvent.click(screen.getByTitle('展开'))
+    fireEvent.click(screen.getByText('旧课题'))
+    expect(go).toHaveBeenCalledWith('child')
+  })
+
+  it('二进制资料可以在访达定位，不作为小文本添加到对话', async () => {
+    const { ctx, call } = mockLab()
+    call.mockImplementation(async (method) =>
+      method === 'files' ? [{ path: 'fig.pdf', size: 12345, ts: 0 }] : undefined,
+    )
+    render(
+      <Lab.Provider value={ctx}>
+        <Files dirty={vi.fn()} />
+      </Lab.Provider>,
+    )
+    fireEvent.click(await screen.findByTitle('在访达中显示'))
+    expect(call).toHaveBeenCalledWith('file.locate', { path: 'fig.pdf' })
+    expect(screen.queryByLabelText('加入本轮对话')).toBeNull()
+  })
+  it('只有同一课题同一轮收到主答后才折叠独立意见，保留跳过和失败原文', () => {
+    function msg(id: number, kind: string, part: string, batch = 'b', topic = 'lab') {
+      return { id, topic, kind, meta: { part, batch } } as Message
+    }
+    const first = msg(1, 'answer', 'advice')
+    const skip = msg(2, 'skip', 'advice')
+    const err = msg(3, 'error', 'advice')
+    const last = msg(4, 'answer', 'lead')
+    expect(groupReplies([first, skip, err, last])).toEqual([
+      { rows: [first, skip, err], folded: true },
+      { rows: [last], folded: false },
+    ])
+    for (const end of [
+      msg(4, 'error', 'lead'),
+      msg(4, 'skip', 'lead'),
+      msg(4, 'answer', 'lead', 'b', 'other'),
+      msg(4, 'answer', 'lead', 'later'),
+    ]) {
+      expect(groupReplies([first, skip, err, end]).every((g) => !g.folded)).toBe(true)
+    }
+    expect(groupReplies([first, msg(2, 'archive', ''), err, last]).length).toBe(4)
+  })
+  it('进展显示可追溯原文，接着问只进入草稿', async () => {
+    const { ctx, call, open, draft, go } = mockLab()
+    call.mockImplementation(async (method) =>
+      method === 'memory.status'
+        ? { version: 0, members: [] }
+        : {
+            request: { id: 2, body: '帮我检查', ts: 1234, batch: 'b' },
+            replies: [{ id: 3, kind: 'answer', part: 'lead', body: '待核实', author: 'GPT', ts: 1345 }],
+            records: [{ id: 1, category: 'risk', body: '温度未知', sources: [2], topic: 'lab' }],
+          },
+    )
+    render(
+      <Lab.Provider value={ctx}>
+        <Drawer type="progress" version={1} dirty={() => {}} />
+      </Lab.Provider>,
+    )
+    fireEvent.click(await screen.findByText('待核实'))
+    expect(go).toHaveBeenCalledWith('lab', 3)
+    expect(screen.getByText('温度未知')).toBeTruthy()
+    fireEvent.click(screen.getByText('接着问'))
+    expect(draft).toHaveBeenCalledWith('#3 ')
+    fireEvent.click(screen.getByText('研究记录'))
+    fireEvent.click(screen.getByText('待办清单'))
+    expect(open.mock.calls).toEqual([['knowledge'], ['tasks']])
+    expect(call.mock.calls.map((a) => a[0]).sort()).toEqual(['memory.status', 'progress'])
+  })
+})
+
 describe('有意发送与额度', () => {
+  it('按点名顺序主答，去重，后续只发给主答', async () => {
+    const { write, enter, call, sent } = composer()
+    write('@Gemini @GPT @Claude @GPT 帮我找反例')
+    expect(screen.getByText('Gemini 主答 · GPT、Claude 先独立核对')).toBeTruthy()
+    expect(screen.getByText('计划 3 次')).toBeTruthy()
+    enter()
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1))
+    expect(call.mock.calls[0][1]).toMatchObject({
+      recipients: ['gemini', 'gpt', 'claude'],
+      lead: 'gemini',
+      rounds: 1,
+      auto: false,
+    })
+    expect(localStorage.getItem('recipient-lab')).toBe('gemini')
+    write('继续')
+    enter()
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(2))
+    expect(call.mock.calls[1][1]).toMatchObject({ recipients: ['gemini'], rounds: 1 })
+    expect(call.mock.calls[1][1].lead).toBeUndefined()
+  })
+  it('点名全体不改主答，仍须逐次确认付费收件人', async () => {
+    const { write, enter, call, modal } = composer()
+    write('@Claude @全体 复核')
+    expect(screen.getByText('Claude 主答 · GPT、Gemini、DeepSeek 先独立核对')).toBeTruthy()
+    enter()
+    expect(call).not.toHaveBeenCalled()
+    const gate = modal.mock.calls[0][0]
+    expect(gate?.body).toContain('1 次')
+    await act(async () => {
+      gate?.yes?.()
+    })
+    expect(call.mock.calls[0][1]).toMatchObject({
+      lead: 'claude',
+      recipients: ['claude', 'gpt', 'gemini', 'deepseek'],
+      paid: true,
+    })
+  })
+  it('有意选择各自答时不汇总，不把多人选择带到下一次', async () => {
+    const { write, enter, call, sent } = composer()
+    fireEvent.click(screen.getByTitle('选择成员或仅记录'))
+    fireEvent.click(screen.getByText('Gemini'))
+    fireEvent.click(screen.getByText('Claude'))
+    fireEvent.click(screen.getByTitle('选择成员或仅记录'))
+    expect(screen.getByText('GPT 主答 · Gemini、Claude 先独立核对')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('讨论轮数'))
+    fireEvent.click(screen.getByText('各自答'))
+    write('请比较结果')
+    enter()
+    await waitFor(() => expect(sent).toHaveBeenCalled())
+    expect(call.mock.calls[0][1].lead).toBeUndefined()
+    expect(call.mock.calls[0][1].recipients).toEqual(['gpt', 'gemini', 'claude'])
+    write('继续')
+    enter()
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(2))
+    expect(call.mock.calls[1][1].recipients).toEqual(['gpt'])
+  })
+  it('原收件人已失效时不擅自把草稿转给别人', () => {
+    localStorage.setItem('recipient-lab', 'unavailable')
+    const { write, enter, call } = composer()
+    write('继续')
+    enter()
+    expect(call).not.toHaveBeenCalled()
+    expect(screen.getByText('本次发给')).toBeTruthy()
+  })
+  it('插入引用和附件都不改变笔记隐私', async () => {
+    localStorage.setItem('local-draft-lab', '1')
+    localStorage.setItem('draft-lab', '我的笔记')
+    const { ctx, rendered, sent, input, call, enter } = composer({ file: 'data.md', tick: 1 })
+    rendered.rerender(
+      <Lab.Provider value={ctx}>
+        <Composer sent={sent} preset={{ s: '#4 ', tick: 2 }} />
+      </Lab.Provider>,
+    )
+    expect(input.value).toBe('我的笔记\n#4 ')
+    expect(screen.getByLabelText('保存笔记')).toBeTruthy()
+    enter()
+    await waitFor(() => expect(sent).toHaveBeenCalled())
+    expect(call.mock.calls[0][1]).toMatchObject({ note: true, recipients: [], files: [] })
+  })
   it('拼音选词与换行不发送，连按回车只发送一次', async () => {
     const { input, write, enter, call, sent } = composer()
     write('核对')
@@ -117,6 +349,15 @@ describe('有意发送与额度', () => {
     enter()
     expect(modal).toHaveBeenCalledTimes(2)
     expect(call).toHaveBeenCalledTimes(1)
+  })
+  it('切换收件人时一次性修改许可不转给另一位成员', async () => {
+    const { write, enter, call, sent } = composer()
+    fireEvent.click(screen.getByText('先审阅'))
+    fireEvent.click(screen.getByRole('switch'))
+    write('@Claude 改一下')
+    enter()
+    await waitFor(() => expect(sent).toHaveBeenCalled())
+    expect(call.mock.calls[0][1]).toMatchObject({ recipients: ['claude'], auto: false })
   })
   it('授权一次后回到先审阅，附件不随下一次发送', async () => {
     const { call, write, enter, sent } = composer({ file: 'params.in', tick: 1 })
@@ -198,7 +439,16 @@ describe('按需读取课题', () => {
       if (method === 'memory.status') return { version: 1, members: [] }
       if (method !== 'knowledge.list') throw Error('意外读取 ' + method)
       return params.category === 'evidence'
-        ? [{ id: 1, body: '很早的证据', sources: [7], category: 'evidence', active: 1, topic: 'lab' }]
+        ? [
+            {
+              id: 1,
+              body: '很早的证据',
+              sources: [7],
+              category: 'evidence',
+              active: 1,
+              topic: 'lab',
+            },
+          ]
         : []
     })
     render(

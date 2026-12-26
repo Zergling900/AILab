@@ -7,7 +7,18 @@ import 'katex/dist/katex.min.css'
 import { useLab } from './api'
 
 function Link({ href, children }: { href?: string; children?: ReactNode }) {
-  const { call, fail } = useLab()
+  const { call, fail, t, go } = useLab()
+  const anchor = /^#([1-9]\d{0,14})$/.exec(href || '')
+  if (anchor)
+    return (
+      <button
+        className="text-link source-jump"
+        title={'回到原文 ' + href}
+        onClick={() => go(t.id, Number(anchor[1]))}
+      >
+        {children}
+      </button>
+    )
   return /^https?:\/\//i.test(href || '') ? (
     <button
       className="text-link"

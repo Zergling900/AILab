@@ -102,12 +102,28 @@ class App:
         info = d.topic(t)
         if method == "topic":
             return d.summary(t, compact=p.get("compact") is True)
+        if method == "progress":
+            with d.lock:
+                view = d.recent_exchange(t)
+                view["records"] = [
+                    card
+                    for category in ("decision", "risk")
+                    for card in knowledge.cards(d, t, limit=1, category=category)
+                ]
+                return view
         if method == "memory.status":
             return memory.status(d, t)
         if method == "memory.memo":
             return memory.memo(d, t, p["member"])
         if method == "messages":
-            return d.page(t, p.get("before"), p.get("after"), p.get("limit", 40), p.get("search", ""))
+            return d.page(
+                t,
+                p.get("before"),
+                p.get("after"),
+                p.get("limit", 40),
+                p.get("search", ""),
+                timeline=p.get("timeline") is True,
+            )
         if method == "full":
             return d.visible(t, p["id"])
         if method == "send":
@@ -121,6 +137,7 @@ class App:
                 p.get("note") is True,
                 p.get("paid") is True,
                 p.get("previewed") is True,
+                lead=p.get("lead"),
             )
         if method == "stop":
             return self.chat.stop(t)
@@ -148,6 +165,17 @@ class App:
             return work.listing(d.room(t))
         if method == "files.import":
             return work.import_files(d, t, p["paths"])
+        if method == "file.locate":
+            path = work.locate(d.room(t), p["path"])
+            if sys.platform != "darwin":
+                return self.reveal(path.parent)
+            subprocess.Popen(
+                ["/usr/bin/open", "-R", str(path)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return None
         if method == "file.read":
             content = work.read_text(d.room(t), p["path"])
             return dict(

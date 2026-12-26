@@ -57,6 +57,10 @@ CREATE TABLE IF NOT EXISTS messages(
  origin INTEGER, UNIQUE(topic,origin)
 );
 CREATE INDEX IF NOT EXISTS bytopic ON messages(topic,id);
+CREATE INDEX IF NOT EXISTS last_request ON messages(topic,id) WHERE kind='user';
+CREATE INDEX IF NOT EXISTS last_guide ON messages(topic,id) WHERE kind='guide';
+CREATE INDEX IF NOT EXISTS reply_batch ON messages(topic,json_extract(meta,'$.batch'),id)
+ WHERE kind IN ('answer','skip','error','notice');
 CREATE TRIGGER IF NOT EXISTS msg_counts AFTER INSERT ON messages
  BEGIN UPDATE topics SET count=count+1,touched=max(touched,NEW.ts) WHERE id=NEW.topic; END;
 CREATE TABLE IF NOT EXISTS refs(
@@ -225,7 +229,6 @@ class Store:
     def tree(self):
         return self.all("""SELECT t.id,title,parent,relation,touched,count,
           (legacy IS NOT NULL OR EXISTS(SELECT 1 FROM source_imports WHERE topic=t.id)) AS imported,
-          (SELECT count(*) FROM tasks WHERE topic=t.id AND state!='done') AS open_tasks,
           (SELECT count(*) FROM approvals WHERE topic=t.id AND status='pending') AS pending,
           (SELECT count(*) FROM refs WHERE topic=t.id) AS inherited
           FROM topics t ORDER BY pos,created,id""")
@@ -443,7 +446,11 @@ class Store:
                 self.run("DELETE FROM pins WHERE topic=? AND mid=?", tid, mid)
             self.run("UPDATE topics SET revision=revision+1 WHERE id=?", tid)
 
-    def page(self, tid, before=None, after=None, limit=40, search="", clip=4000):
+    def guide(self, tid):
+        row = self.one("SELECT id FROM messages WHERE topic=? AND kind='guide' ORDER BY id DESC LIMIT 1", tid)
+        return row["id"] if row else None
+
+    def page(self, tid, before=None, after=None, limit=40, search="", clip=4000, *, timeline=False):
         """Seek by id, including explicitly shared records. Never OFFSET over the archive."""
         limit = max(1, min(int(limit), 80))
         if not isinstance(search, str) or len(search) > 180:
@@ -463,6 +470,12 @@ class Store:
             )
         else:
             ids = self._simple_search(scope, search, by_id, direction, op, pivot, limit)
+        if timeline and not (before or after or search):
+            guide = self.guide(tid)
+            if guide in ids and min(ids) < guide:
+                result = self._fetch(tid, {k for k in ids if k >= guide}, after, limit, clip)
+                result.update(more=True, archived=True)
+                return result
         return self._fetch(tid, ids, after, limit, clip)
 
     def _simple_search(self, scope, search, by_id, direction, op, pivot, limit):
@@ -536,6 +549,41 @@ class Store:
             task,
         )
         self.log(tid, "task", id=task, state=state)
+
+    def recent_exchange(self, tid):
+        """Local excerpts only. Don't pair an unanswered request with an unrelated reply."""
+        request = self.one(
+            """SELECT id,substr(body,1,221) AS body,ts,json_extract(meta,'$.batch') AS batch,
+               json_extract(meta,'$.lead') AS lead FROM messages
+               WHERE topic=? AND kind='user' ORDER BY id DESC LIMIT 1""",
+            tid,
+        )
+        replies = []
+        if request and request["batch"]:
+            # 8 recipients x 3 rounds, plus a possible stop or failed batch event.
+            rows = self.all(
+                """SELECT id,author,kind,substr(body,1,221) AS body,ts,
+                   json_extract(meta,'$.part') AS part,
+                   json_extract(meta,'$.member') AS member
+                   FROM messages WHERE topic=? AND id>?
+                   AND kind IN ('answer','skip','error','notice') AND json_extract(meta,'$.batch')=?
+                   ORDER BY id DESC LIMIT 25""",
+                tid,
+                request["id"],
+                request["batch"],
+            )
+            seen = set()
+            for row in rows:
+                if request["lead"] and row["part"] == "advice":
+                    continue
+                member = row.pop("member") or row["author"]
+                if member not in seen:
+                    replies.append(row)
+                    seen.add(member)
+        guide = self.guide(tid)
+        if guide and request and request["id"] < guide:
+            request, replies = None, []
+        return {"request": request, "replies": replies, "guide": guide}
 
     def tasks(self, tid, *, active=False, before=None, limit=200):
         scope, _ = self.scope(tid)

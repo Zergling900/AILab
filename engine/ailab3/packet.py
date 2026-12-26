@@ -28,6 +28,86 @@ def anchors(query):
     return result
 
 
+_OBJECTION = re.compile(
+    r"(?:异议|反例|反对|关键限制|不能排除|无法排除|尚不能|不支持|证据不足|"
+    r"\b(?:objection|counterexample|caveat|limitation|disagree)\b)",
+    re.I,
+)
+_GAP = "…〔截断〕…"
+
+
+def excerpt(body, room, keys=(), *, peer=False):
+    """A verbatim slice, never a summary. Charge omissions to the same character budget."""
+    if room <= 0:
+        return ""
+    if len(body) <= room:
+        return body
+    if room < len(_GAP) + 4:
+        return body[:room]
+    # A numbered source can be longer than the entire packet. Find the requested
+    # words in that source before deduplicating by ID, even without SQLite FTS.
+    hits = []
+    for key in keys:
+        match = re.search(re.escape(key), body, re.I)
+        if match:
+            hits.append(match.span())
+    if peer and not hits:
+        match = _OBJECTION.search(body)
+        if match:
+            hits.append(match.span())
+    hits = hits[: min(2, room // 80)]
+    free = room - (len(hits) + 1) * len(_GAP)
+    # Keep the opening assumptions and the final qualification. For an explicit
+    # match, reserve a larger interval around the value (usually after the label).
+    per_hit = min(600, free * 3 // 4 // len(hits)) if hits else 0
+    edges = free - per_hit * len(hits)
+    end = max(1, edges * (45 if peer else 27) // 100)
+    spans = [(0, edges - end), (len(body) - end, len(body))]
+    for start, stop in hits:
+        left = max(0, min(len(body) - per_hit, start - max(0, per_hit - (stop - start)) // 3))
+        spans.append((left, left + per_hit))
+    merged = []
+    for start, stop in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], stop))
+        else:
+            merged.append((start, stop))
+    return _GAP.join(body[a:b] for a, b in merged)
+
+
+def record_text(row, room, trace, keys=(), *, peer=False):
+    mid = row["id"]
+    old = f" [原 {row['origin']:03d}]" if row.get("origin") else ""
+    prefix = f"#{mid}{old} {row['author']}："
+    if len(prefix) + 12 > room:
+        prefix = f"#{mid} "
+    text = excerpt(row["body"], room - len(prefix), keys, peer=peer)
+    if len(text) < len(row["body"]) or row.get("clipped"):
+        trace["clipped"].append(mid)
+    trace["messages"].append(mid)
+    return prefix + text
+
+
+def opinions(rows, trace):
+    """Fill the space reserved in a frozen lead packet, including non-votes."""
+    left = trace.pop("_opinion_room")
+    lines = []
+    for i, row in enumerate(rows):
+        room = min(2300, left // (len(rows) - i) - 1)
+        if room < 32:
+            trace["missing"].append("#" + str(row["id"]))
+            continue
+        if row["kind"] == "answer":
+            line = record_text(row, room, trace, peer=True)
+        else:
+            # Do not forward the other client's error text, or imply an endorsement.
+            label = "未能回复" if row["kind"] == "error" else "跳过"
+            line = row["author"][: room - 7] + "：" + label
+        lines.append(line)
+        left -= len(line) + 1
+    return "\n".join(lines) or "没有可用意见。"
+
+
 def recall(d, tid, keys, current):
     if not d.fts or not keys:
         return []
@@ -121,6 +201,7 @@ def build(d, tid, query, member, session=None, trace=None):
         trace["missing"].extend("#" + str(n) for n in cited[8:16])
     cited = cited[:8]
     keys = anchors(query)
+    targeted = bool(keys and (cited or (info["legacy"] and LEGACY.search(query))))
     bundle = member.get("_memory")
     changes = personal = ""
     if bundle:
@@ -148,7 +229,7 @@ def build(d, tid, query, member, session=None, trace=None):
         query,
         min(1450, limit // 5, spare * 2 // 3),
         trace,
-        keys,
+        [] if targeted else keys,
         session is not None,
         known=bundle.known_cards if bundle and session else (),
     )
@@ -189,6 +270,7 @@ def build(d, tid, query, member, session=None, trace=None):
     remaining = max(0, limit - len(lead) - 148)
     refs, important, matched, history, debate = [], [], [], [], []
     peers = [r for r in member.get("peers", []) if not session or r["member"] != member.get("id")]
+    invited = member.get("_invited", 0)
     seen = set()
 
     def add(row, cap, lines):
@@ -199,18 +281,13 @@ def build(d, tid, query, member, session=None, trace=None):
             if mid not in seen and lines is refs:
                 trace["missing"].append("#" + str(mid))
             return
-        source = f" [原 {row['origin']:03d}]" if row.get("origin") else ""
-        text = f"#{mid}{source} {row['author']}：{row['body']}"
-        if len(text) > n or row.get("clipped"):
-            text = text[: n - 6] + "…〔截断〕"
-            trace["clipped"].append(mid)
+        text = record_text(row, n, trace, keys if lines is refs else (), peer=lines is debate)
         seen.add(mid)
         lines.append(text)
         remaining -= len(text) + 1
-        trace["messages"].append(mid)
 
     if cited:
-        cap = max(68, min(3400, int(remaining * (0.44 if peers else 0.78)) // len(cited)))
+        cap = max(68, min(3400, int(remaining * (0.44 if peers or invited else 0.78)) // len(cited)))
         for mid in cited:
             try:
                 add(d.visible(tid, mid), cap, refs)
@@ -218,29 +295,49 @@ def build(d, tid, query, member, session=None, trace=None):
                 trace["missing"].append("#" + str(mid))
                 refs.append(f"#{mid} 无法在本课题查到")
                 remaining -= 24
+    if invited:
+        # Leave a bounded slot before collecting incidental history. It is filled
+        # only by this batch, never by a second read of mutable project state.
+        room = min(max(0, remaining), invited * 2301, max(invited * 92, remaining * 2 // 3))
+        trace["_opinion_room"] = room
+        remaining -= room
     if peers:
         # Reserve space for each speaker, independent of completion order.
         for i, row in enumerate(peers):
             free = remaining if session else int(remaining * 0.86)
             add(row, min(2300, max(65, free // (len(peers) - i) - 1)), debate)
-    if not session and remaining > 80:
+    if not session and remaining > 80 and not targeted:
         pin_limit = min(1900, remaining // 2)
         used = remaining
         for row in d.pins(tid, 8, 1500):
             add(row, min(pin_limit - (used - remaining), 1300), important)
-    if remaining > 200:
+    if remaining > 200 and not targeted:
         for row in recall(d, tid, keys, member.get("current")):
             add(row, min(600, remaining // 2), matched)
     focused = bool(refs or matched or TASK.search(query) or CARD.search(query))
     allowance = min(remaining, 1800) if focused else remaining
     # If the user has identified the material, use only the nearest exchanges
     # for continuity. Explicit sources and the previous round are accounted for above.
-    for r in reversed(
-        d.page(tid, before=member.get("current"), limit=12 if focused else 30, clip=3000)["messages"]
-    ):
+    recent = (
+        []
+        if targeted
+        else d.page(tid, before=member.get("current"), limit=12 if focused else 30, clip=3000)["messages"]
+    )
+    for r in reversed(recent):
+        # A local handover bounds routine history. Exact references and keyword
+        # matches above can still retrieve the original evidence across the boundary.
+        if r["kind"] == "guide" and r["topic"] == tid:
+            if not session or r["id"] > session["last"]:
+                add(r, min(1650, allowance), history)
+            break
         if r["kind"] not in ("user", "answer", "archive") or r["id"] == member.get("current"):
             continue
-        if session and (r["id"] <= session["last"] or r["meta"].get("member") == member.get("id")):
+        if session and r["meta"].get("member") == member.get("id"):
+            # This member already received those advisory replies in its answer.
+            if r["meta"].get("part") == "lead":
+                seen.update(r["meta"].get("opinions", []))
+            continue
+        if session and r["id"] <= session["last"]:
             continue
         if focused and (len(history) >= 4 or allowance < 65):
             break
@@ -250,6 +347,8 @@ def build(d, tid, query, member, session=None, trace=None):
         if remaining < 65:
             break
     parts = [lead]
+    if targeted:
+        parts.append("按指定编号选取原文。仅以所引内容核对，缺项请明示。")
     for label, lines in (
         ("引用", refs),
         ("上轮发言", debate),

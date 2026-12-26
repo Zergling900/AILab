@@ -27,7 +27,6 @@ export interface NodeInfo {
   parent: string | null
   relation: 'root' | 'merge' | 'branch'
   count: number
-  open_tasks: number
   pending: number
   imported: boolean
   inherited: number
@@ -74,6 +73,12 @@ export interface Message {
   pinned: boolean
   origin?: number
   meta: {
+    batch?: string
+    part?: 'advice' | 'lead' | 'discussion'
+    lead?: string | null
+    rounds?: number
+    round?: number
+    opinions?: number[]
     trace?: {
       messages: number[]
       cards: number[]
@@ -157,6 +162,8 @@ export interface Topic extends NodeInfo {
   dir: string
 }
 export interface Job {
+  lead?: string | null
+  phase?: 'advice' | 'lead' | 'discussion'
   topic: string
   batch: string
   names: string[]
@@ -196,6 +203,7 @@ export interface Boot {
   dataDir: string
 }
 export type Panel =
+  | 'progress'
   | 'members'
   | 'tasks'
   | 'files'
@@ -226,6 +234,7 @@ export type Modal = (
   cancel?: () => void
 }
 export interface Page {
+  archived?: boolean
   messages: Message[]
   more: boolean
 }
@@ -280,15 +289,16 @@ export const stages: Record<string, string> = {
   done: '完成',
 }
 export const titles: Record<Panel, string> = {
+  progress: '课题进展',
   members: '成员与模型',
-  tasks: '研究任务',
+  tasks: '待办清单',
   files: '课题文件',
   scope: 'AIScope',
   terminal: '终端',
   plugins: '扩展',
   settings: '工作台设置',
   usage: '用量与额度',
-  knowledge: '课题现状',
+  knowledge: '研究记录',
   review: '修改审阅',
   search: '搜索',
 }
