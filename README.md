@@ -1,14 +1,25 @@
 # AILab3
 
-个人科研工作台 · macOS / Apple Silicon · 0.5.0
+个人科研工作台 · Windows 11 x64 试用版 / macOS Apple Silicon · 0.6.0
 
 直接告诉助手想做什么。日常工作由一位成员答复，需要交叉检查时再邀请其他成员。课题进展从原始对话和已确认的研究记录中读取，待办清单按需使用。
 
 桌面应用使用系统 WebView、Rust 和内置 Python 引擎。发布包在本机运行，不用启动浏览器、网页服务器或数据库服务。模型仍通过各自的客户端或 API 联网。
 
+## 从这里开始
+
+| 我想做什么 | 阅读 |
+| --- | --- |
+| 在 Windows 试用 | [解压、首次启动、自己的 AI 账号、故障排查](docs/WINDOWS.md) |
+| 从零用到多位助手协作 | [使用手册](docs/USER_GUIDE.md) |
+| 配好开发环境，自己构建 | [环境和依赖](docs/DEPENDENCIES.md) · [开发与打包](docs/DEVELOPMENT.md) |
+| 验收安装包或参与改进 | [测试与验收](docs/TESTING.md) · [贡献说明](CONTRIBUTING.md) · [隐私与问题报告](SECURITY.md) |
+
+Windows 用户请将 **AILab3-0.6.0-windows-x64.zip** 全部解压，打开 **开始使用.html** 或 **AILab3.exe**。需要微软 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。当前试用包未签名，只使用可信来源。GitHub 的源代码压缩包需要另行编译。应用不附带任何人的模型登录或研究库。
+
 ## 已有应用时
 
-双击 `AILab3.app`，进入「研究手记」。第一次打开不会自动调用模型。即使没有安装任何客户端，也可以写本机笔记、管理文件和课题。
+双击 `AILab3.exe` 或 `AILab3.app`，进入「研究手记」。第一次打开不会自动调用模型。即使没有安装任何客户端，也可以写本机笔记、管理文件和课题。
 
 1. 点右上角的成员图标，检查客户端、型号和档位。先登录自己打算用的客户端。每个课题可以单独配置成员。
 2. 在输入框左下角选择成员，也可以在**消息开头**点名。回车发送，Shift + 回车换行。引用材料中的点名不会改变收件人。
@@ -35,11 +46,11 @@
 | 组织课题 | 把课题拖到另一个课题上可选择合并查看或设为子课题。拖到同级课题上沿可排序。用菜单或拖回独立区分离。 |
 | 拆出新方向 | 选择一条或多条消息，点「拆为子课题」。也可以拖到其他课题建立引用。原文和原文件夹保持原位。 |
 | 改已有文件 | 在「课题文件」中选择、保存并附上要发送的文本。模型只能新建课题内文本或改本轮附上的文件。编辑器可载入旧版本作为草稿。 |
-| 看结构和轨迹 | 侧栏打开 AIScope。支持 XYZ 和 MD3 预览，CUBE 需要本机 `aiscope_fastcore`。可以在原生 AIScope 打开。近邻线只反映距离条件。 |
-| 运行自己的命令 | 侧栏「终端」进入当前课题目录。隐藏侧栏时进程继续。终端按当前 macOS 用户权限运行，模型不能代为键入命令。 |
+| 看结构和轨迹 | 侧栏打开 AIScope。支持 XYZ 和 MD3 预览，CUBE 需要本机 `aiscope_fastcore`。macOS 还可在原生 AIScope 打开。近邻线只反映距离条件。 |
+| 运行自己的命令 | 侧栏「终端」进入当前课题目录。隐藏侧栏时进程继续。终端按当前系统用户权限运行，模型不能代为键入命令。 |
 | 查看开销 | 「用量与额度」按通道报告输入、缓存读取和输出。设置里可限制每天调用次数、历史资料字数和订阅用量。 |
 
-快捷键有 ⌘N 新课题、⌘O 导入课题、⌘K 搜索、⌘B 课题列表、⌘I 课题进展、⌘J 终端、⌘S 保存编辑中的文件。关闭窗口会隐藏应用，点击 Dock 或菜单栏图标可再打开。⌘Q 退出，仍有模型或终端运行时会要求确认。Mac 休眠、关机和退出都会影响进行中的工作。
+以下 ⌘ 组合在 Windows 使用 Ctrl。快捷键有 ⌘N 新课题、⌘O 导入课题、⌘K 搜索、⌘B 课题列表、⌘I 课题进展、⌘J 终端、⌘S 保存编辑中的文件。关闭窗口会隐藏应用，从 Mac 的 Dock、菜单栏或 Windows 的托盘菜单可再打开。Windows 从工作台设置或系统托盘退出，Mac 按 ⌘Q。仍有模型或终端运行时会要求确认。系统休眠、关机和退出都会影响进行中的工作。
 
 ## 研究记忆
 
@@ -55,8 +66,8 @@
 
 | 通道 | 使用方式 | 初始配置 |
 | --- | --- | --- |
-| GPT | Codex CLI 的本机登录，可发现 ChatGPT 内置客户端 | `gpt-6.1-terra`，low |
-| Claude | Claude Code 的本机登录，可发现桌面端版本目录 | `haiku`，low |
+| GPT | Codex CLI 的本机登录，macOS 也可发现 ChatGPT 内置客户端 | `gpt-6.1-terra`，low |
+| Claude | Claude Code 的本机登录，macOS 也可发现桌面端版本目录 | `haiku`，low |
 | Gemini | Antigravity CLI，命令 `agy` | `gemini-4-neon-low` |
 | DeepSeek | 独立付费 API，默认停用，每次发送前单独确认 | `deepseek-flash` |
 
@@ -64,7 +75,7 @@
 
 - 只调用本次选定的成员，最多 8 位，全局并发最多 4 个。协作模式按所选人数计划调用，主答也只计划一次。多轮互评时，跳过或失败的成员退出后续轮次。少于两人有补充时结束。仅确认原生会话已丢失才会尝试一次新会话重发，该次也计入本地调用限制。
 - 订阅客户端应各自完成登录。遇到路径发现问题，可在启动应用的环境中指定 `AILAB3_CODEX`、`AILAB3_CLAUDE`、`AILAB3_AGY` 的绝对路径。安装后从成员面板刷新。
-- DeepSeek 使用 `DEEPSEEK_API_KEY` 或权限受限的 `~/.config/ailab/deepseek.key`。不要把密钥放在仓库、聊天、插件或课题文件里。
+- DeepSeek 使用 `DEEPSEEK_API_KEY`。macOS 也支持权限受限的 `~/.config/ailab/deepseek.key`。不要把密钥放在仓库、聊天、插件或课题文件里。
 - 订阅额度保护可选，依赖本机 CodexBar。填 0 关闭。启用后，达到上限或无法取得有效读数会阻止对应的订阅调用。它和本地调用次数限制都不是精确计费器。付费 API 由单独确认和本地次数限制控制。
 - 课题保存在本地。发送时，所选服务会收到问题、选出的历史片段、有关的研究记录和主动附加的文本。客户端和服务商有各自的记录及保留机制。请只提供可以发送给该服务的材料。
 
@@ -88,7 +99,7 @@
 
 只有合并来源的课题默认收拢。点左侧箭头可以单独进入来源，正常分支仍会展开。带有研究导航的历史库会从导航开始显示，向前翻页和搜索都能找回原记录。在进展里可随时回到导航。Markdown 中的 `[说明](#123)` 可以跳到本课题有权查看的第 123 条原文，分离来源后仍按当前可见范围检查。
 
-导航只为平常的对话划定近期记录的起点。要核对具体证据，点原文下方的「接着问」或在消息里写 `#123` 加上关键词。文件列表会为 PDF、图片、压缩包及大文本提供访达定位，定位不会运行文件。
+导航只为平常的对话划定近期记录的起点。要核对具体证据，点原文下方的「接着问」或在消息里写 `#123` 加上关键词。文件列表会为 PDF、图片、压缩包及大文本提供文件夹定位，定位不会运行文件。
 
 ## 外观与通用主题
 
@@ -98,27 +109,19 @@ AILab3 与 Adatom 共用 `adatom.theme.v1`。任选一套[内置主题](themes/b
 
 ## 数据与扩展
 
-默认数据目录为 `~/Library/Application Support/AILab3/`，可从设置在访达中打开。数据库 `desk.sqlite3` 保存记录和关系，`projects/` 存放各课题文件，`plugins/` 存放扩展。未保存的编辑器和输入框草稿在系统 WebView 本地存储中，不能代替正式保存。
+默认数据目录在 Windows 为 `%LOCALAPPDATA%\AILab3`，macOS 为 `~/Library/Application Support/AILab3/`。可从工作台设置打开。数据库 `desk.sqlite3` 保存记录和关系，`projects/` 存放各课题文件，`plugins/` 存放扩展。未保存的编辑器和输入框草稿在系统 WebView 本地存储中，不能代替正式保存。
 
-**备份或换 Mac** 前先保存草稿并完全退出。复制整个数据目录，包括可能存在的 SQLite 附属文件。恢复到空目录，先保留原件，避免合并两份正在使用的数据库。模型登录需在新设备重新完成。`AILAB3_HOME` 可以把整个工作区指向一个单独的本地目录。请勿让两台运行中的工作台共用同一份同步盘数据库。
+**备份或换电脑** 前先保存草稿并完全退出。复制整个数据目录，包括可能存在的 SQLite 附属文件。恢复到空目录，先保留原件，避免合并两份正在使用的数据库。模型登录需在新设备重新完成。`AILAB3_HOME` 可以把整个工作区指向一个单独的本地目录。请勿让两台运行中的工作台共用同一份同步盘数据库。
 
 **扩展** 入口允许安装本地 JSON 清单。可以先选仓库中的 [交叉核验示例](plugins/verification.json)。支持预填对话、准备本机笔记、新增待办和展示静态内容。见[架构与扩展约定](docs/ARCHITECTURE.md)。
 
 ## 从源码构建
 
-当前验证环境为 Apple Silicon Mac、Xcode 命令行工具、Node.js 24、pnpm 11、Rust stable / Cargo、Python 3.13。发布包内置 Python 引擎。构建和开发时需要本机工具链及首次安装依赖的网络连接。
+面向开发者，普通使用者直接拿到完整应用即可。需安装 Git、Node.js 24、pnpm 11.25.0、Rust 与 CPython 3.13。Windows 准备 Visual Studio 的 C++ 桌面工具和 Windows SDK，macOS 准备 Xcode 命令行工具。[完整安装与构建步骤](docs/DEVELOPMENT.md)含两套命令、测试入口和产物位置。
 
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install -r requirements-build.txt
-pnpm install --frozen-lockfile
-pnpm test
-bash scripts/build-macos.sh
-```
+- 安装前端依赖用 `pnpm install --frozen-lockfile`。按平台安装锁定的 Python 依赖后，用 `pnpm test` 运行引擎和界面测试。
+- `pnpm tauri dev` 默认使用单独的 `.local/dev-data`。Windows 开发环境请在项目下创建 `.local/venv`。
+- Windows 构建并检查 ZIP 用 `python scripts/verify.py --package --gui`。macOS 使用 `python3 scripts/verify.py --package`。请使用相应虚拟环境的解释器。直接运行 `tauri build` 不会完成引擎装配。
+- 自动化检查使用合成资料，不需要模型账号。GitHub Actions 的 Windows 构建成功后会短期保留试用包和文件校验值。仓库的可见性和授权由维护者另行决定。
 
-产物为 `src-tauri/target/release/bundle/macos/AILab3.app`。请使用完整构建脚本，脚本会加入引擎、做本机临时签名并验证应用。单独执行 `tauri build` 会跳过最后的引擎装配。当前版本没有 Developer ID 签名和公证，适合本机试用。仓库不附带模型客户端、AIScope、登录凭据或用户工作区。
-
-开发时执行 `pnpm tauri dev`，默认使用独立的 `.local/dev-data`。首次开发先运行上述依赖安装命令。自动化测试只使用合成资料，在线验证需要另行明确指定通道。
-
-[设计与数据流](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [后续计划](docs/PLAN.md)
+[设计与数据流](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [版本记录](CHANGELOG.md) · [后续计划](docs/PLAN.md)
