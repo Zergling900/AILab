@@ -62,13 +62,15 @@ jobs:
           cargo --version
       - name: Windows runtime dependencies
         if: runner.os == 'Windows'
-        run: python -m pip install --require-hashes --only-binary=:all: -r requirements-windows.txt
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-windows.txt
       - name: Windows MSVC build and tests including WebView2
         if: runner.os == 'Windows'
         run: python scripts/verify.py --package --gui
       - name: macOS engine packaging tools
         if: runner.os == 'macOS'
-        run: python3 -m pip install --require-hashes --only-binary=:all: -r requirements-build.txt
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: -r requirements-build.txt
       - name: Apple Silicon build and packaged engine tests
         if: runner.os == 'macOS'
         run: python3 scripts/verify.py --package
