@@ -1,3 +1,4 @@
+import { shortcut, windows } from './desktop'
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { listen } from '@tauri-apps/api/event'
@@ -29,6 +30,8 @@ const MemoryDialog = lazy(() => import('./Memory'))
 const ImportDialog = lazy(() => import('./ImportDialog'))
 const Drawer = lazy(() => import('./Drawer'))
 const Special = lazy(() => import('./Special'))
+if (windows) document.documentElement.dataset.platform = 'windows'
+
 function App() {
   const [b, boot] = useState<Boot>()
   const [t, topic] = useState<Topic>()
@@ -152,6 +155,10 @@ function App() {
         e.preventDefault()
         open('search')
       }
+      if (windows && k === 'o') {
+        e.preventDefault()
+        modal({ type: 'import' })
+      }
       if (k === 'n') {
         e.preventDefault()
         modal({ type: 'new' })
@@ -213,6 +220,7 @@ function App() {
           <>
             <p>{error}</p>
             <button onClick={() => location.reload()}>重新连接</button>
+            {windows && <button onClick={() => void quit()}>退出本窗口</button>}
           </>
         ) : (
           <Loading />
@@ -232,7 +240,7 @@ function App() {
         {sidebar && <Sidebar />}
         <main className="conversation">
           <header className="top" data-tauri-drag-region>
-            <IconButton label="课题列表 ⌘B" active={!sidebar} onClick={toggleSide}>
+            <IconButton label={'课题列表 ' + shortcut('B')} active={!sidebar} onClick={toggleSide}>
               <PanelLeft />
             </IconButton>
             {labels[0] && (
@@ -275,8 +283,8 @@ function App() {
                 'progress-link ' +
                 (['progress', 'knowledge', 'tasks'].includes(panel || '') ? 'active' : '')
               }
-              title="课题进展 ⌘I"
-              aria-label="课题进展 ⌘I"
+              title={'课题进展 ' + shortcut('I')}
+              aria-label={'课题进展 ' + shortcut('I')}
               onClick={() => toggle('progress')}
             >
               <ChartNoAxesGantt size={16} />

@@ -318,7 +318,10 @@ class IntakeTests(unittest.TestCase):
         self.file(".key.txt", "hidden")
         self.file("ignore.json", "not valid JSON")
         self.file("secret.key", "private")
-        (self.root / "pointer.txt").symlink_to("secret.key")
+        if sys.platform == "win32":
+            (self.root / "pointer.txt").mkdir()
+        else:
+            (self.root / "pointer.txt").symlink_to("secret.key")
         f = self.preview(self.root)
         self.assertEqual(f["kind"], "files")
         self.assertEqual([x["key"] for x in f["options"]], ["demo.txt", "demo2.md", "ignore.json"])

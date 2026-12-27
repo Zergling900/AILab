@@ -256,7 +256,8 @@ class Library(unittest.TestCase):
         filename = self.call("theme.export", p)
         dest = self.root / filename
         self.assertEqual(themes.parse(dest.read_bytes()), DARK)
-        self.assertEqual(dest.stat().st_mode & 0o077, 0)
+        if os.name == "posix":
+            self.assertEqual(dest.stat().st_mode & 0o077, 0)
         dest.write_text("sentinel")
         with self.assertRaisesRegex(ValueError, "已存在"):
             self.call("theme.export", p)
@@ -268,14 +269,21 @@ class Library(unittest.TestCase):
         f = self.root / "too-big.json"
         f.write_bytes(b"0" * 32769)
         link = self.root / "link.json"
-        link.symlink_to(REED)
         fifo = self.root / "pipe.json"
-        os.mkfifo(fifo)
+        alias = self.root / "alias"
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(str(REED.parent), str(link))
+            _winapi.CreateJunction(str(self.root), str(alias))
+            fifo.mkdir()
+        else:
+            link.symlink_to(REED)
+            os.mkfifo(fifo)
+            alias.symlink_to(self.root)
         for path in (f, link, fifo, self.root, "relative.json"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 self.call("theme.preview", {"path": str(path)})
-        alias = self.root / "alias"
-        alias.symlink_to(self.root)
-        with self.assertRaises(OSError):
+        with self.assertRaises((OSError, ValueError)):
             themes.export(str(alias), BASE)
         self.assertFalse(list(self.root.glob("ailab3.*")))

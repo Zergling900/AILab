@@ -1,6 +1,7 @@
 """Stable topic IDs; projections, not file moves, implement merge and split."""
 
 from __future__ import annotations
+from . import host
 import contextlib
 import datetime
 import json
@@ -232,7 +233,7 @@ class Store:
     def room(self, tid):
         self.topic(tid)
         folder = self.spaces / tid
-        if self.spaces.is_symlink() or folder.is_symlink():
+        if host.linked(self.spaces) or host.linked(folder):
             raise ValueError("工作目录不能是符号链接。")
         folder.mkdir(mode=0o700, exist_ok=True)
         return folder

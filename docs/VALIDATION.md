@@ -1,5 +1,32 @@
 # 验证记录
 
+## 0.6.0 发行包
+
+正式安装包的校验值以 [v0.6.0 Release](https://github.com/Zergling900/AIlab3/releases/tag/v0.6.0) 及随包摘要为准，按标签和提交查看 [Actions](https://github.com/Zergling900/AIlab3/actions)。可按[验收指南](TESTING.md)复核实际交付件。下方预览版的哈希不能用于校验正式包。
+
+## 历史记录 · Windows x64 预览版与双平台验收
+
+2026-12-27 UTC，应用与测试代码提交 [2d32c30](https://github.com/Zergling900/AIlab3/commit/2d32c302408e1989d0576d001f4a337147c2add6)。[GitHub Actions 原生验收](https://github.com/Zergling900/AIlab3/actions/runs/52147640508) 两项任务均成功。链接访问权限与仓库一致。后续纯文档更新不改变该压缩包。
+
+| 环境 | 引擎与打包测试 | 界面测试 | Rust 测试 | 应用检查 |
+| --- | --- | --- | --- | --- |
+| Windows Server 2025 x64，MSVC | 144 通过 | 56 通过 | 3 通过 | 运行压缩包内引擎、ConPTY 和 WebView2 窗口，首次请求课题成功 |
+| macOS 15 arm64 | 143 通过，1 项 Windows 专用 pypdf 测试按平台跳过 | 56 通过 | 3 通过 | 组装 Mac 应用、临时签名校验、包内引擎和 PDFKit 检查 |
+
+两个环境使用 CPython 3.13.17、Node.js 24.24.0、pnpm 11.25.0 和 Rust 1.101.0。使用独立工作区和合成资料，无需任何模型登录。检查包含独占写入、重启持久化、证据、分层记忆、文本、XYZ、扩展、终端重连、两页 PDF、对话 ZIP、多文档、旧课题、查重、搜索与六份主题。WebView2 检查验证应用首次请求课题并检查调用计数为零。
+
+本次 Windows MSVC 应用包为 `AILab3-0.6.0-windows-x64.zip`，大小 17,715,599 字节，清单内 142 个文件，另外有 manifest.json。下载后复核外层 GitHub 产物摘要、内层 ZIP 和每个文件摘要，核对随包手册与仓库内容一致。以下是内层应用 ZIP 的 SHA-256，重新构建的产物可能不同。
+
+```text
+c72cfc0519ad7a9c92e959a180925d688f96d69930f25b3b10f206fdc9f29fdd
+```
+
+早期 Windows 运行发现 ZIP 生成器会先转换反斜杠。现在测试以原始名称构造同一份夹具，打包时同时核对归一化前后的条目。该场景已在两个平台复验。
+
+**覆盖范围**。Windows 的托管运行器为 Server 2025，尚未对特定用户的 Windows 11 电脑、缩放、显卡、机构安全软件或真实厂商登录做人工验收。Mac 自动化不包含逐项点击。试用包未签名。GNU/LLVM 本地交叉构建只做补充检查，分发以这次 MSVC 原生构建为准。复现方式和人工检查表见[测试指南](TESTING.md)。
+
+下文为以前版本的测试记录，命令和测量值按当时平台解释。旧版 `scripts/bench.py` 使用 Unix 的 resource 模块，Windows 可用 `scripts/check_broker.py --rows 10000` 检查启动和近期消息读取。
+
 ## 0.5.0 工作台外观与通用主题
 
 - 128 个引擎测试和 53 个界面测试。主题用例包括明暗切换、旧偏好、取消、同编号替换、只读预览、调色和粘贴、重载冲突、重启、损坏文件、符号链接、容量限制与导出防覆盖。终端组件测试用替身检查原实例保留，另有打包引擎的实际 PTY 重连测试。

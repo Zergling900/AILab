@@ -1,3 +1,4 @@
+import { fileManager, shortcut } from './desktop'
 import { useEffect, useRef, useState } from 'react'
 import {
   FileText,
@@ -71,7 +72,10 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
     dirty(s !== (info?.text || ''))
     try {
       if (s !== (info?.text || ''))
-        localStorage.setItem(key(name), JSON.stringify({ text: s, base: stale ? 'stale' : info?.hash }))
+        localStorage.setItem(
+          key(name),
+          JSON.stringify({ text: s, base: stale ? 'stale' : info?.hash }),
+        )
       else {
         localStorage.removeItem(key(name))
         conflict(false)
@@ -154,7 +158,7 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
                 <Paperclip />
               </IconButton>
               <IconButton
-                label="保存 ⌘S"
+                label={'保存 ' + shortcut('S')}
                 disabled={pending || !changed || stale}
                 onClick={() => void save()}
               >
@@ -166,7 +170,10 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
               <IconButton label="刷新" onClick={refresh}>
                 <RotateCw />
               </IconButton>
-              <IconButton label="在访达中打开课题" onClick={() => void call('reveal').catch(fail)}>
+              <IconButton
+                label={'在' + fileManager + '中打开课题'}
+                onClick={() => void call('reveal').catch(fail)}
+              >
                 <FolderOpen />
               </IconButton>
               <IconButton label="复制文件到课题" onClick={() => void add()}>
@@ -281,9 +288,11 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
               onChange={(e) => search(e.target.value)}
             />
           )}
-          <small className="note">只向模型发送您附上的文本。新文件和历史版本保留在这台 Mac。</small>
+          <small className="note">只向模型发送您附上的文本。新文件和历史版本保留在本机。</small>
           {(!files || pending) && <Loading />}
-          {files?.length === 0 && <Blank>课题目录为空，可以新建文本、导入资料或让 AI 写入文件。</Blank>}
+          {files?.length === 0 && (
+            <Blank>课题目录为空，可以新建文本、导入资料或让 AI 写入文件。</Blank>
+          )}
           {files
             ?.filter((x) => x.path.toLowerCase().includes(query.toLowerCase()))
             .map((f) => {
@@ -297,7 +306,7 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
               return (
                 <div className="file-row" key={f.path}>
                   <button
-                    title={locate ? '在访达中显示' : f.path}
+                    title={locate ? '在' + fileManager + '中显示' : f.path}
                     onClick={() =>
                       locate
                         ? void call('file.locate', { path: f.path }).catch(fail)
@@ -317,7 +326,7 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
                       {f.path}
                       <small>
                         {size(f.size)}
-                        {locate && ' · 访达'}
+                        {locate && ' · ' + fileManager}
                       </small>
                     </span>
                   </button>
@@ -335,7 +344,9 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
                 </div>
               )
             })}
-          {files && files.length >= 240 && <small>仅列前 240 项。请在访达中查看全部文件。</small>}
+          {files && files.length >= 240 && (
+            <small>仅列前 240 项。请在{fileManager}中查看全部文件。</small>
+          )}
         </div>
       )}
     </>

@@ -1,3 +1,4 @@
+import { shortcut, windows } from './desktop'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import {
   ChevronDown,
@@ -259,7 +260,9 @@ export default function Sidebar() {
                 {n.parent && (
                   <button
                     onClick={() =>
-                      void change('link', { topic: n.id, relation: 'root', parent: null }).catch(fail)
+                      void change('link', { topic: n.id, relation: 'root', parent: null }).catch(
+                        fail,
+                      )
                     }
                   >
                     <Unlink2 />
@@ -276,14 +279,14 @@ export default function Sidebar() {
   }
   return (
     <aside className="sidebar">
-      <div className="safe" data-tauri-drag-region />
+      {!windows && <div className="safe" data-tauri-drag-region />}
       <div className="brand" data-tauri-drag-region>
         <Mark width={33} />
         <b>
           AILab<span>3</span>
         </b>
         <div className="fill" data-tauri-drag-region />
-        <IconButton label="新建课题 ⌘N" onClick={() => modal({ type: 'new' })}>
+        <IconButton label={'新建课题 ' + shortcut('N')} onClick={() => modal({ type: 'new' })}>
           <Plus />
         </IconButton>
       </div>
@@ -291,7 +294,7 @@ export default function Sidebar() {
         <Search size={15} />
         搜索
         <span className="fill" />
-        <kbd>⌘ K</kbd>
+        <kbd>{shortcut('K')}</kbd>
       </button>
       <div className="section-label">
         课题
@@ -323,7 +326,7 @@ export default function Sidebar() {
           <SquareTerminal />
           终端
           <span className="fill" />
-          <kbd>⌘ J</kbd>
+          <kbd>{shortcut('J')}</kbd>
         </button>
         <button className={panel === 'plugins' ? 'active' : ''} onClick={() => tool('plugins')}>
           <Puzzle />
@@ -336,7 +339,11 @@ export default function Sidebar() {
           {b.busy.length ? b.busy.length + ' 个课题工作中' : '用量与额度'}
         </button>
         <div className="fill" />
-        <IconButton label="工作台设置" onClick={() => tool('settings')} active={panel === 'settings'}>
+        <IconButton
+          label="工作台设置"
+          onClick={() => tool('settings')}
+          active={panel === 'settings'}
+        >
           <Settings2 />
         </IconButton>
       </footer>

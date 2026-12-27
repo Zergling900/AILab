@@ -220,7 +220,17 @@ export type Modal = (
   | { type: 'import' }
   | { type: 'memory' }
   | {
-      type: 'new' | 'edit' | 'review' | 'split' | 'link' | 'card' | 'detail' | 'quit' | 'pay' | 'confirm'
+      type:
+        | 'new'
+        | 'edit'
+        | 'review'
+        | 'split'
+        | 'link'
+        | 'card'
+        | 'detail'
+        | 'quit'
+        | 'pay'
+        | 'confirm'
     }
 ) & {
   target?: string
@@ -266,13 +276,21 @@ export const listenEngine = (fn: (evt: { event: string; payload: any }) => void)
 export const choose = (directory = false, multiple = false, extensions?: string[]) =>
   open({ directory, multiple, filters: extensions ? [{ name: '文件', extensions }] : undefined })
 export const fmtTime = (s: number) =>
-  new Date(s * 1000).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+  new Date(s * 1000).toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
 export const fmtDate = (s: number) =>
   new Date(s * 1000).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
 export const number = (n: number | undefined | null) =>
   typeof n === 'number' ? n.toLocaleString('en-US') : '—'
 export const size = (n: number) =>
-  n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'
+  n < 1024
+    ? n + ' B'
+    : n < 1048576
+      ? (n / 1024).toFixed(1) + ' KB'
+      : (n / 1048576).toFixed(1) + ' MB'
 export const category: Record<string, string> = {
   question: '问题',
   hypothesis: '假设',
@@ -305,3 +323,4 @@ export const titles: Record<Panel, string> = {
 }
 export const getError = (e: unknown) => (e instanceof Error ? e.message : String(e))
 export const quit = () => invoke('confirm_quit')
+export const requestQuit = () => invoke('request_app_quit')

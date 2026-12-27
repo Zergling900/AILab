@@ -118,7 +118,7 @@ def check(exe):
             assert c.call("import.preview", text=body)["existing"] == pasted
             assert not c.call("usage")
             print(
-                "PASS: import preview, PDFKit pages, conversation ZIP, multi-file, AILab2, paste, restart, search, duplicate detection, zero model calls"
+                "PASS: import preview, PDF pages, conversation ZIP, multi-file, AILab2, paste, restart, search, duplicate detection, zero model calls"
             )
         finally:
             c.close()

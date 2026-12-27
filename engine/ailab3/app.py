@@ -1,13 +1,17 @@
 """The UI command surface. Model replies go through work.prepare, never this dispatcher."""
 
 from __future__ import annotations
+import os
 import subprocess
 from urllib.parse import urlsplit
 import sys
 import threading
 from . import intake, knowledge, legacy, memory, plugins, providers, scope, themes, work
 from .store import Store
-from .terminal import Terms
+if os.name == "nt":
+    from .win_terminal import Terms
+else:
+    from .terminal import Terms
 from .chat import Chat
 from .quota import Quota
 
@@ -270,6 +274,9 @@ class App:
 
     @staticmethod
     def reveal(path):
+        if os.name == "nt":
+            os.startfile(str(path))
+            return
         program = "open" if sys.platform == "darwin" else "xdg-open"
         subprocess.Popen(
             [program, str(path)],

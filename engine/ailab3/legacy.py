@@ -1,6 +1,7 @@
 """One-way import. No old engine, shell, plugins or sessions are executed."""
 
 from __future__ import annotations
+from . import host
 import hashlib
 import json
 import math
@@ -20,7 +21,7 @@ STATES = {
 
 
 def read(f):
-    if not f.is_file() or f.is_symlink() or f.stat().st_size > 8_000_000:
+    if not f.is_file() or host.linked(f) or f.stat().st_size > 8_000_000:
         raise ValueError(f"无法安全读取 {f.name}。")
     try:
         raw = f.read_bytes()
@@ -33,17 +34,17 @@ def read(f):
 
 
 def parts(base):
-    if not base.is_absolute() or base.is_symlink() or not base.is_dir():
+    if not base.is_absolute() or host.linked(base) or not base.is_dir():
         raise ValueError("请选择 AILab2 课题目录。")
     group_dirs = [base]
     children = base / "Sub"
-    if children.is_dir() and not children.is_symlink():
+    if children.is_dir() and not host.linked(children):
         group_dirs += sorted(
-            x for x in children.iterdir() if not x.is_symlink() and (x / ".ailab2/group.json").is_file()
+            x for x in children.iterdir() if not host.linked(x) and (x / ".ailab2/group.json").is_file()
         )
     for p in group_dirs:
         meta = p / ".ailab2"
-        if meta.is_symlink() or not meta.is_dir() or (meta / "records").is_symlink():
+        if host.linked(meta) or not meta.is_dir() or host.linked(meta / "records"):
             raise ValueError("请选择内含 .ailab2/group.json 的旧课题文件夹，不能使用符号链接。")
         cfg, raw = read(meta / "group.json")
         key = clean(cfg.get("id") or p.name, 200)

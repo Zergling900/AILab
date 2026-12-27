@@ -64,8 +64,14 @@ class Workspace(unittest.TestCase):
         with patch("ailab3.app.sys.platform", "darwin"), patch("ailab3.app.subprocess.Popen") as run:
             self.call("file.locate", path=path)
             self.assertEqual(run.call_args.args[0], ["/usr/bin/open", "-R", str(pdf)])
-        (self.room / "link").symlink_to(pdf)
-        (self.room / "folder").symlink_to(pdf.parent)
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(str(pdf.parent), str(self.room / "folder"))
+            os.link(pdf, self.room / "link")
+        else:
+            (self.room / "link").symlink_to(pdf)
+            (self.room / "folder").symlink_to(pdf.parent)
         for p in ("link", "folder/figure.pdf", "../figure.pdf", "a"):
             with self.assertRaises((ValueError, OSError)):
                 work.locate(self.room, p)
@@ -157,7 +163,8 @@ class Workspace(unittest.TestCase):
         base = self.call("file.write", path=path, text=content, hash="absent")
         (self.room / path).chmod(0o700)
         self.call("file.write", path=path, text="updated", hash=base)
-        self.assertTrue((self.room / path).stat().st_mode & 0o100)
+        if os.name == "posix":
+            self.assertTrue((self.room / path).stat().st_mode & 0o100)
         row = self.d.one("SELECT id,content,sha FROM file_versions WHERE topic=?", self.t)
         self.assertIsInstance(row["content"], bytes)
         self.assertLess(len(row["content"]), len(content.encode()) // 10)
@@ -219,8 +226,14 @@ class Workspace(unittest.TestCase):
     def test_paths_and_links(self):
         outside = self.root / "elsewhere"
         outside.write_text("private")
-        (self.room / "alias").symlink_to(outside)
-        (self.room / "dir").symlink_to(self.root)
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(str(self.root), str(self.room / "dir"))
+            os.link(outside, self.room / "alias")
+        else:
+            (self.room / "alias").symlink_to(outside)
+            (self.room / "dir").symlink_to(self.root)
         os.link(outside, self.room / "linked")
         for name in (
             "../arg",

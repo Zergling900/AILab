@@ -1,6 +1,7 @@
 """Read explicit local sources. A folder listing never reads the files it lists."""
 
 from __future__ import annotations
+from . import host
 from contextlib import contextmanager
 import datetime
 import hashlib
@@ -50,10 +51,10 @@ def codex_file(link):
         date = datetime.datetime.fromtimestamp(stamp / 1000, datetime.timezone.utc).date()
     except (ValueError, OverflowError, OSError) as exc:
         raise ValueError("本机对话链接中的时间无效。") from exc
-    if root.is_absolute() and not root.is_symlink():
+    if root.is_absolute() and not host.linked(root):
         for off in (0, -1, 1):
             folder = root / (date + datetime.timedelta(days=off)).strftime("%Y/%m/%d")
-            if any(p.is_symlink() for p in (folder, folder.parent, folder.parent.parent)):
+            if any(host.linked(p) for p in (folder, folder.parent, folder.parent.parent)):
                 continue
             for f in folder.glob("rollout-????-??-??T??-??-??-" + thread + ".jsonl"):
                 with opened(f) as reader:
@@ -91,7 +92,7 @@ def folder(path):
 def check(path):
     if (
         not path.is_absolute()
-        or path.is_symlink()
+        or host.linked(path)
         or not path.is_file()
         or path.suffix.lower() not in FORMATS
         or path.name.startswith(".")
@@ -113,7 +114,7 @@ def check(path):
 @contextmanager
 def opened(path):
     check(path)
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+    with os.fdopen(host.read_fd(path), "rb") as stream:
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
             raise ValueError("请选择普通文件。")
         yield stream

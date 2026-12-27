@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from . import host
 import hashlib
 import json
 import os
@@ -120,7 +121,7 @@ def file_bytes(raw, limit=MAX_BYTES):
         or not stat.S_ISREG(path.lstat().st_mode)
     ):
         raise ValueError("请选择普通 JSON 文件，不支持符号链接。")
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    fd = host.read_fd(path)
     with os.fdopen(fd, "rb") as f:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise ValueError("请选择普通 JSON 文件。")
@@ -136,16 +137,13 @@ def export(directory, item):
         raise ValueError("请选择导出文件夹。")
     name = theme["id"] + "-" + theme["version"] + ".adatom-theme.json"
     data = (json.dumps(theme, ensure_ascii=False, indent=2) + "\n").encode()
-    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
+    with host.parent_dir(Path(directory), name) as (fd, _):
         try:
-            f = os.open(name, os.O_WRONLY | os.O_EXCL | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=fd)
+            f = host.new_fd(fd, name)
         except FileExistsError as exc:
             raise ValueError("该版本的文件已存在。请选择其他目录，或修改版本后再导出。") from exc
         with os.fdopen(f, "wb") as output:
             output.write(data)
-    finally:
-        os.close(fd)
     return name
 
 

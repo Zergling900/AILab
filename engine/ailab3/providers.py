@@ -12,6 +12,7 @@ import threading
 import time
 import tomllib
 from pathlib import Path
+from . import host
 
 DEFAULTS = {
     "gpt": ("GPT", "gpt-6.1-terra", "low"),
@@ -25,10 +26,42 @@ EFFORTS = ("", "low", "medium", "high", "xhigh", "max")
 MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,99}")
 
 
+def windows_cli(name, override):
+    # Never pass a prompt (especially agy's -p value) through a shell launcher.
+    # Resolve known npm shims to the installed JS entry point instead of parsing .cmd.
+    roots = [HOME / ".local/bin", HOME / ".antigravity/bin"]
+    for variable, suffix in (("APPDATA", "npm"), ("LOCALAPPDATA", "Microsoft/WinGet/Links")):
+        if os.getenv(variable):
+            roots.append(Path(os.environ[variable]) / suffix)
+    candidates = ([override] if override else [
+        shutil.which(name + ".exe"), shutil.which(name + ".cmd"),
+        *[d / (name + ext) for d in roots for ext in (".exe", ".cmd")],
+    ])
+    entries = {
+        "codex": "@openai/codex/bin/codex.js",
+        "claude": "@anthropic-ai/claude-code/cli.js",
+    }
+    for candidate in candidates:
+        if not candidate:
+            continue
+        path = Path(candidate)
+        if not path.is_absolute() or not path.is_file():
+            continue
+        if path.suffix.lower() == ".exe":
+            return str(path)
+        if path.suffix.lower() == ".cmd" and name in entries:
+            module = path.parent / "node_modules" / entries[name]
+            if module.is_file() and shutil.which("node.exe"):
+                return str(module)
+    return ""
+
+
 def executable(key):
     if key == "deepseek":
         return ""
     name = {"gpt": "codex", "claude": "claude", "gemini": "agy"}[key]
+    if host.WINDOWS:
+        return windows_cli(name, os.getenv("AILAB3_" + name.upper()))
     options = [os.getenv("AILAB3_" + name.upper()), shutil.which(name)]
     if key == "gpt":
         rel = "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
@@ -87,7 +120,7 @@ def providers():
                 "gemini-4-carbon-high",
             ]
         ok = (
-            bool(os.getenv("DEEPSEEK_API_KEY") or DS_KEY.is_file())
+            bool(os.getenv("DEEPSEEK_API_KEY") or (not host.WINDOWS and DS_KEY.is_file()))
             if key == "deepseek"
             else bool(executable(key))
         )
@@ -413,6 +446,14 @@ class Stream:
 
 def stop_process(p):
     if p.poll() is None:
+        if host.WINDOWS:
+            try:
+                host.stop_windows_tree(p.pid)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            if p.poll() is None:
+                p.kill()
+            return
         try:
             os.killpg(p.pid, signal.SIGTERM)
             try:
@@ -433,6 +474,14 @@ def invoke(
     if provider == "deepseek":
         return deepseek(model, prompt, cancel, progress)
     cmd, stdin = command(provider, model, effort, prompt, session, retain)
+    if host.WINDOWS:
+        if cmd[0].lower().endswith(".js"):
+            node = shutil.which("node.exe")
+            if not node:
+                raise RuntimeError("此客户端需要 Node.js，请安装后重新打开工作台。")
+            cmd.insert(0, node)
+        if len(subprocess.list2cmdline(cmd).encode("utf-16-le")) >= 65534:
+            raise ValueError("本轮内容超过 Windows 客户端命令行长度，请减少附件或缩短历史。")
     env = {
         k: v
         for k, v in os.environ.items()
@@ -469,7 +518,8 @@ def invoke(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         env=env,
-        start_new_session=True,
+        start_new_session=not host.WINDOWS,
+        creationflags=host.NO_WINDOW,
     )
     stream = Stream(provider, progress)
     errors = bytearray()
@@ -544,6 +594,8 @@ def deepseek(model, prompt, cancel, progress):
     import stat
 
     key = os.environ.get("DEEPSEEK_API_KEY")
+    if host.WINDOWS and not key:
+        raise RuntimeError("请在 Windows 用户环境变量中设置 DEEPSEEK_API_KEY，退出并重新打开工作台。")
     if not key:
         if (
             not DS_KEY.is_file()

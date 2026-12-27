@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 import concurrent.futures
-import fcntl
 import json
 import os
-from pathlib import Path
 import sys
 import threading
 import traceback
@@ -16,7 +14,13 @@ def main():
         from ailab3.terminal import shell_child
 
         shell_child()
+    if sys.argv[1:] in (["--read-pdf"], ["--read-share"]):
+        from ailab3.readers import reader_child
+
+        return reader_child(sys.argv[1].removeprefix("--read-"))
     os.umask(0o077)
+    for stream in (sys.stdin, sys.stdout):
+        stream.reconfigure(encoding="utf-8")
     from ailab3.app import App
     from ailab3.providers import redact
     from ailab3.store import encode
@@ -35,17 +39,14 @@ def main():
         except (BrokenPipeError, OSError):
             pass
 
-    fallback = (
-        Path.home()
-        / ("Library/Application Support" if sys.platform == "darwin" else ".local/share")
-        / "AILab3"
-    )
-    home = Path(os.environ.get("AILAB3_HOME") or fallback).expanduser().resolve()
+    from ailab3.host import data_home, lock_workspace
+
+    home = data_home()
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = (home / ".engine.lock").open("a+")
     try:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
+        lock_workspace(lock)
+    except (BlockingIOError, PermissionError):
         send({"error": "已有另一个 AILab3 实例打开了此数据目录。", "fatal": True})
         return 1
     try:

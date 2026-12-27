@@ -1,7 +1,7 @@
 """Project-local text files. An agent never receives a shell handle or a destination outside a topic."""
 
 from __future__ import annotations
-import contextlib
+from . import host
 import hashlib
 import json
 import os
@@ -20,6 +20,7 @@ def local_name(raw):
     parts = raw.split("/")
     if (
         len(parts) > 9
+        or (host.WINDOWS and not all(map(host.windows_name, parts)))
         or any(
             not part or part.startswith((".", "~")) or part != part.strip() or len(part.encode()) > 200
             for part in parts
@@ -40,18 +41,18 @@ def listing(room, depth=8, limit=240):
                 for x in sorted(dirs)
                 if not x.startswith(".")
                 and x not in ("node_modules", "__pycache__", "target")
-                and not (p / x).is_symlink()
+                and not host.linked(p / x)
             ]
             if len(p.relative_to(room).parts) < depth
             else []
         )
         for file in sorted(files):
             f = p / file
-            if file.startswith(".") or f.is_symlink() or not f.is_file():
+            if file.startswith(".") or host.linked(f) or not f.is_file():
                 continue
             try:
                 info = f.stat()
-                out.append(dict(path=str(f.relative_to(room)), size=info.st_size, ts=info.st_mtime))
+                out.append(dict(path=f.relative_to(room).as_posix(), size=info.st_size, ts=info.st_mtime))
             except OSError:
                 continue
             if len(out) >= limit:
@@ -62,7 +63,8 @@ def listing(room, depth=8, limit=240):
 def locate(room, path):
     path = local_name(path)
     with parent_fd(room, path) as (fd, name):
-        if not stat.S_ISREG(os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode):
+        info = host.file_info(fd, name)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise ValueError("仅能定位课题目录中的普通文件。")
     return room / path
 
@@ -94,29 +96,13 @@ def read_version(row):
     return value
 
 
-@contextlib.contextmanager
 def parent_fd(room, path, create=False):
-    parts = local_name(path).split("/")
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    fd = os.open(room, flags)
-    try:
-        for part in parts[:-1]:
-            if create:
-                try:
-                    os.mkdir(part, 0o700, dir_fd=fd)
-                except FileExistsError:
-                    pass
-            next_fd = os.open(part, flags, dir_fd=fd)
-            os.close(fd)
-            fd = next_fd
-        yield fd, parts[-1]
-    finally:
-        os.close(fd)
+    return host.parent_dir(room, local_name(path), create)
 
 
 def text_at(parent, name):
     try:
-        f = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        f = host.read_fd(name, parent)
     except FileNotFoundError:
         return None
     with os.fdopen(f, "rb") as src:
@@ -164,11 +150,12 @@ def write_text(store, tid, path, content, expected, source):
                 time.time(),
             )
         temp = ".draft-" + uid()
-        raw = os.open(temp, os.O_CREAT | os.O_WRONLY | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=fd)
+        raw = host.new_fd(fd, temp)
         with os.fdopen(raw, "wb") as f:
             if (
-                old is not None
-                and os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode & stat.S_IXUSR
+                not host.WINDOWS
+                and old is not None
+                and host.file_info(fd, name).st_mode & stat.S_IXUSR
             ):
                 os.fchmod(f.fileno(), 0o700)
             f.write(content.encode())
@@ -176,7 +163,7 @@ def write_text(store, tid, path, content, expected, source):
             os.fsync(f.fileno())
         if digest(text_at(fd, name)) != expected:
             raise ValueError("保存前检测到其他写入，请重新读取。")
-        os.replace(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
+        host.publish_file(fd, temp, name, replace=True)
         store.log(tid, "write", path=path, before=expected, after=digest(content), source=source)
         return digest(content)
 
@@ -188,20 +175,20 @@ def import_files(store, tid, paths):
     out = []
     for f in paths:
         src = Path(f)
-        if not src.is_absolute() or src.is_symlink() or not src.is_file():
+        if not src.is_absolute() or host.linked(src) or not src.is_file():
             raise ValueError("请选择常规文件。")
         dest = local_name("资料/" + src.name)
         size = src.stat().st_size
         if size > 256 * 1024 * 1024:
             raise ValueError("单文件超过 256 MB。可通过 AIScope 的“打开”只读查看，无需导入。")
         with parent_fd(room, dest, True) as (fd, name):
-            srcfd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            srcfd = host.read_fd(src)
             with os.fdopen(srcfd, "rb") as r:
                 if not stat.S_ISREG(os.fstat(r.fileno()).st_mode):
                     raise ValueError("文件类型不受支持。")
                 tmp = ".import-" + uid()
                 with os.fdopen(
-                    os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=fd), "wb"
+                    host.new_fd(fd, tmp), "wb"
                 ) as w:
                     while block := r.read(1024 * 1024):
                         if w.tell() + len(block) > 256 * 1024 * 1024:
@@ -212,10 +199,9 @@ def import_files(store, tid, paths):
             for n in range(10000):
                 target = name if n == 0 else f"{src.stem} ({n}){src.suffix}"
                 try:
-                    os.link(tmp, target, src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
+                    host.publish_file(fd, tmp, target, replace=False)
                 except FileExistsError:
                     continue
-                os.unlink(tmp, dir_fd=fd)
                 dest = "资料/" + target
                 break
             else:

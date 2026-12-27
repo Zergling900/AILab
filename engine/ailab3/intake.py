@@ -1,6 +1,7 @@
 """A single, preview-first path into a new topic. No model sessions are involved."""
 
 from __future__ import annotations
+from . import host
 from dataclasses import dataclass
 import hashlib
 from pathlib import Path
@@ -142,9 +143,9 @@ class Intake:
             paths = [Path(x) for x in paths]
             base = paths[0]
             if len(paths) == 1 and base.is_dir():
-                if not base.is_absolute() or base.is_symlink():
+                if not base.is_absolute() or host.linked(base):
                     raise ValueError("请直接选择文件夹。")
-                if (base / ".ailab2").exists() or (base / ".ailab2").is_symlink():
+                if (base / ".ailab2").exists() or host.linked(base / ".ailab2"):
                     old = legacy.scan(self.db, base)
                     preview = Snapshot([], {}, old["fingerprint"], base)
                     return {
