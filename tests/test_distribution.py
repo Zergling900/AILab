@@ -9,7 +9,7 @@ import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "engine")]
@@ -57,12 +57,18 @@ class Distribution(unittest.TestCase):
 
     def test_unsafe_archive_paths_are_rejected(self):
         for i, name in enumerate(
-            ["../outside", "a/../../outside", r"dir\child", "/outside", "a:b"]
+            ["../outside", "a/../../outside", r"dir\child", "/outside", "a:b", "a\x00b"]
         ):
             with self.subTest(name=name):
                 source = self.root / f"{i}.zip"
                 with ZipFile(source, "w") as z:
-                    z.writestr(name, b"example")
+                    # ZipInfo sanitizes backslashes on Windows. Preserve the original test
+                    # bytes in both headers so all hosts actually test the same input.
+                    info = ZipInfo()
+                    info.filename = info.orig_filename = name
+                    z.writestr(info, b"example")
+                with ZipFile(source) as z:
+                    self.assertEqual(z.infolist()[0].orig_filename, name)
                 with self.assertRaisesRegex(ValueError, "Unsafe"):
                     pack.unpack(source, self.root / "engine")
         self.assertFalse((self.root / "outside").exists())

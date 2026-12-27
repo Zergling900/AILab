@@ -21,6 +21,7 @@ def require(ok, message):
 def verify(path):
     with ZipFile(path) as z:
         names = z.namelist()
+        require(all(i.orig_filename == i.filename for i in z.infolist()), "Normalized ZIP name")
         require(len(names) == len(set(x.casefold() for x in names)), "Duplicate ZIP entry")
         manifest = json.loads(z.read("AILab3/manifest.json"))
         require(

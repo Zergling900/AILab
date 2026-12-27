@@ -156,6 +156,7 @@ def main(exe, rows):
             )
             term = c.call("term.open", cols=80, rows=26)
             if os.name == "nt":
+                # Check the final path segment without triggering a line wrap on deep CI paths.
                 c.call("term.feed", data="echo test-15^3-ok & echo %CD:~-30% & echo done-3^21\r")
                 marker = b"done-321"
             else:

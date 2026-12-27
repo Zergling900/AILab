@@ -118,7 +118,12 @@ def unpack(path, destination):
     with ZipFile(path) as archive:
         for info in archive.infolist():
             member = PurePosixPath(info.filename)
-            if member.is_absolute() or ".." in member.parts or re.search(r"[\\:]", info.filename):
+            if (
+                info.orig_filename != info.filename
+                or member.is_absolute()
+                or ".." in member.parts
+                or re.search(r"[\\:]", info.filename)
+            ):
                 raise ValueError("Unsafe archive entry")
             if info.is_dir() or "tests" in member.parts or member.suffix in (".cat", ".pyi"):
                 continue
