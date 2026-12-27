@@ -1,7 +1,8 @@
+import { fileManager, windows } from './desktop'
 import { useEffect, useState } from 'react'
 import { version as appVersion } from '../package.json'
 import { ChevronRight, FolderOpen, RefreshCw, Plus, RotateCcw, Import, Gauge } from 'lucide-react'
-import { fmtTime, fmtDate, type Member, type Provider, number, useLab } from './api'
+import { fmtTime, fmtDate, type Member, type Provider, number, useLab, requestQuit } from './api'
 import { Badge, Blank, IconButton, Toggle } from './bits'
 import { useSurface } from './appearance'
 
@@ -44,7 +45,10 @@ export function Members() {
           {!editing.id && (
             <label>
               通道
-              <select value={editing.provider} onChange={(e) => pick(extra(e.target.value as Provider))}>
+              <select
+                value={editing.provider}
+                onChange={(e) => pick(extra(e.target.value as Provider))}
+              >
                 {Object.entries(b.providers).map(([k, p]) => (
                   <option key={k} value={k}>
                     {p.name}
@@ -100,7 +104,9 @@ export function Members() {
             label={provider.api ? '启用付费 API' : '启用成员'}
             help={
               !provider.available
-                ? '尚未检测到本机通道。'
+                ? windows && provider.api
+                  ? '在 Windows 用户环境变量中设置 DEEPSEEK_API_KEY 并重开工作台。'
+                  : '尚未检测到本机通道。'
                 : provider.api
                   ? '每次发送前会再次确认。'
                   : undefined
@@ -119,7 +125,10 @@ export function Members() {
           </div>
         </form>
         {editing.id && (
-          <button className="list-btn" onClick={() => modal({ type: 'memory', target: editing.id })}>
+          <button
+            className="list-btn"
+            onClick={() => modal({ type: 'memory', target: editing.id })}
+          >
             成员备忘
             <div className="fill" />
             <ChevronRight size={15} />
@@ -193,6 +202,7 @@ export function Members() {
       <small className="note">
         “已检测”仅表示客户端已安装。GPT 使用 Codex，Claude 使用 Claude Code，Gemini 使用
         Antigravity。请在各自的官方客户端登录。
+        {windows && '安装后请完全退出并重开工作台。初次使用时可先在“仅记笔记”中试写。'}
       </small>
       <button className="list-btn" onClick={() => open('usage')}>
         <Gauge size={16} />
@@ -295,7 +305,9 @@ export function Account({ version }: { version: number }) {
           {windows?.map((w, i) => (
             <div key={i} className="quota-window">
               <div className="line">
-                <small>{w.minutes === 300 ? '5 小时' : w.minutes === 10080 ? '每周' : '窗口'}</small>
+                <small>
+                  {w.minutes === 300 ? '5 小时' : w.minutes === 10080 ? '每周' : '窗口'}
+                </small>
                 <div className="fill" />
                 {w.reset && w.reset * 1000 < Date.now() ? '待刷新' : w.pct + '% 已用'}
               </div>
@@ -438,12 +450,19 @@ export function General() {
         导入课题
       </button>
       <button className="list-btn" onClick={() => void call('reveal.home').catch(fail)}>
-        <FolderOpen size={16} />
-        在访达中打开
+        <FolderOpen size={16} />在{fileManager}中打开
       </button>
       <small className="note path">{b.dataDir}</small>
-      <small>关闭窗口后讨论和终端继续。用 ⌘Q 退出。迁移前请退出并复制整个数据目录。</small>
+      <small>
+        关闭窗口后讨论和终端继续。{windows ? '从系统托盘菜单或工作台设置退出。' : '用 ⌘Q 退出。'}
+        迁移前请退出并复制整个数据目录。
+      </small>
       <div className="subhead">AILab3 · {appVersion}</div>
+      {windows && (
+        <button className="list-btn" onClick={() => void requestQuit().catch(fail)}>
+          退出 AILab3
+        </button>
+      )}
     </>
   )
 }

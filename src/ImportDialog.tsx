@@ -1,3 +1,4 @@
+import { windows } from './desktop'
 import { useEffect, useRef, useState } from 'react'
 import { FileText, FolderOpen, Link2, X } from 'lucide-react'
 import { choose, getError, number, size, useLab } from './api'
@@ -16,7 +17,10 @@ type Source = {
   sample: Sample[]
 }
 type Preview = { token: string; title: string; existing?: string } & (
-  | { kind: 'legacy'; topics: { title: string; records: number; bytes: number; existing?: string }[] }
+  | {
+      kind: 'legacy'
+      topics: { title: string; records: number; bytes: number; existing?: string }[]
+    }
   | { kind: 'content'; sources: Source[] }
 )
 type Picker = {
@@ -64,7 +68,9 @@ function Review({ preview }: { preview: Preview }) {
                 {i > 0 ? '↳ ' : ''}
                 {x.title}
               </b>
-              <small>{x.existing ? '已导入' : number(x.records) + ' 条记录 · ' + size(x.bytes)}</small>
+              <small>
+                {x.existing ? '已导入' : number(x.records) + ' 条记录 · ' + size(x.bytes)}
+              </small>
             </div>
           ))}
         </div>
@@ -78,7 +84,8 @@ function Review({ preview }: { preview: Preview }) {
             <b>{s.name}</b>
             <small>
               {!s.name.endsWith(s.format) && ' · ' + s.format}
-              {s.format !== '链接' && ' · ' + number(s.records) + ' 条 · ' + number(s.chars) + ' 字'}
+              {s.format !== '链接' &&
+                ' · ' + number(s.records) + ' 条 · ' + number(s.chars) + ' 字'}
             </small>
           </summary>
           {s.url && (
@@ -119,7 +126,9 @@ function Options({
   const [filter, setFilter] = useState('')
   const [count, show] = useState(80)
   const many = list.kind === 'files'
-  const found = list.options.filter((x) => x.title.toLowerCase().includes(filter.trim().toLowerCase()))
+  const found = list.options.filter((x) =>
+    x.title.toLowerCase().includes(filter.trim().toLowerCase()),
+  )
   return (
     <>
       <b>{list.name}</b>
@@ -152,7 +161,11 @@ function Options({
                 disabled={disabled || (!on && many && selected.length >= 20)}
                 onChange={() =>
                   setSelected(
-                    !many ? [x.key] : on ? selected.filter((k) => k !== x.key) : [...selected, x.key],
+                    !many
+                      ? [x.key]
+                      : on
+                        ? selected.filter((k) => k !== x.key)
+                        : [...selected, x.key],
                   )
                 }
               />
@@ -230,7 +243,8 @@ export default function ImportDialog() {
     setBusy('reading')
     warn('')
     try {
-      if ((request.text?.length || 0) > 450000) throw new Error('粘贴的内容较长，请保存成文件后导入。')
+      if ((request.text?.length || 0) > 450000)
+        throw new Error('粘贴的内容较长，请保存成文件后导入。')
       const data = await call<Preview | Picker>('import.preview', request)
       if (!live.current) {
         if ('token' in data) forget(data.token)
@@ -426,12 +440,17 @@ export default function ImportDialog() {
               {thread ? (
                 <small>仅在点击预览后读取本机上与这个链接匹配的 Codex 对话，不联网。</small>
               ) : link ? (
-                <small>读取公开分享页时会连接原站，不使用浏览器登录信息。只存链接可跳过联网。</small>
+                <small>
+                  读取公开分享页时会连接原站，不使用浏览器登录信息。只存链接可跳过联网。
+                  {windows &&
+                    'Windows 仅读取静态分享页，遇到跳转或动态内容请导入对话文件或粘贴原文。'}
+                </small>
               ) : origin ? (
                 <small>粘贴的文字和链接会一起保存，不再访问网页。</small>
               ) : (
                 <small>
-                  支持 PDF、DOCX、Markdown、TXT、HTML、JSON、JSONL 和对话 ZIP 等。先预览，再创建课题。
+                  支持 PDF、DOCX、Markdown、TXT、HTML、JSON、JSONL 和对话 ZIP
+                  等。先预览，再创建课题。
                 </small>
               )}
               {remote && /[?#]/.test(remote) && <small>链接中的查询参数和片段会被移除。</small>}

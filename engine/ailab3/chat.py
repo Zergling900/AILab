@@ -1,6 +1,7 @@
 """Short, per-member subscriptions with sparse replay and same-snapshot debates."""
 
 from __future__ import annotations
+from . import host
 import concurrent.futures as futures
 from dataclasses import dataclass
 import json
@@ -458,11 +459,11 @@ class Chat:
             try:
                 root = self.db.base / "scratch"
                 root.mkdir(mode=0o700, exist_ok=True)
-                if root.is_symlink():
+                if host.linked(root):
                     raise ValueError("运行目录无效。")
                 # For a persistent CLI conversation the cwd stays stable across calls.
                 cwd = root / m["id"]
-                if cwd.is_symlink():
+                if host.linked(cwd):
                     raise ValueError("运行目录无效。")
                 cwd.mkdir(mode=0o700, exist_ok=True)
                 result = self.invoke(

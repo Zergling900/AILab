@@ -1,3 +1,4 @@
+import { shortcut } from './desktop'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -60,7 +61,8 @@ function MessageView({
   const approvals = t.approvals.filter((a) => a.mid === r.id)
   const mine = r.kind === 'user' || r.kind === 'note'
   async function copy() {
-    const text = r.clipped && !full ? (await call<Message>('full', { id: r.id })).body : full || r.body
+    const text =
+      r.clipped && !full ? (await call<Message>('full', { id: r.id })).body : full || r.body
     try {
       await navigator.clipboard.writeText(text)
       toast('已拷贝')
@@ -71,7 +73,7 @@ function MessageView({
       box.select()
       const ok = document.execCommand('copy')
       box.remove()
-      toast(ok ? '已拷贝' : '请选中原文后按 ⌘C')
+      toast(ok ? '已拷贝' : '请选中原文后按 ' + shortcut('C'))
     }
   }
   if (r.kind === 'notice')
@@ -155,7 +157,9 @@ function MessageView({
                 {r.pinned ? <PinOff size={13} /> : <Pin size={13} />}
                 {r.pinned ? '取消置顶' : '置顶为上下文'}
               </button>
-              <button onClick={() => modal({ type: 'card', ids: [r.id], body: r.body.slice(0, 500) })}>
+              <button
+                onClick={() => modal({ type: 'card', ids: [r.id], body: r.body.slice(0, 500) })}
+              >
                 <BookPlus size={13} />
                 加入研究记录
               </button>
@@ -192,8 +196,8 @@ function MessageView({
                 {' '}
                 · {r.meta.resumed ? '已接续' : '新会话'}
                 <br />
-                输入 {number(stat.input)} · 缓存读取 {number(stat.cached)} · 输出 {number(stat.output)}{' '}
-                tokens · 递交 {number(r.meta.chars)} 字
+                输入 {number(stat.input)} · 缓存读取 {number(stat.cached)} · 输出{' '}
+                {number(stat.output)} tokens · 递交 {number(r.meta.chars)} 字
               </>
             )}
             {trace && (
@@ -231,7 +235,8 @@ function MessageView({
                     {trace.memory.through < trace.memory.version && ' · 仍有变更待补发'}
                     {trace.memory.profile && ' · 个人说明'}
                     {trace.memory.memo && ' · 成员备忘'}
-                    {!!trace.memory.clipped.length && ' · 仅节选 ' + trace.memory.clipped.join('、')}
+                    {!!trace.memory.clipped.length &&
+                      ' · 仅节选 ' + trace.memory.clipped.join('、')}
                   </div>
                 )}
                 {!!trace.receipts?.length && (
@@ -251,7 +256,10 @@ function MessageView({
             )}
             {r.meta.to && <> · 发给 {r.meta.to.join('、')}</>}
             {r.meta.refs?.length ? (
-              <> · 旧引用 {r.meta.refs.map((x) => '[' + String(x).padStart(3, '0') + ']').join(' ')}</>
+              <>
+                {' '}
+                · 旧引用 {r.meta.refs.map((x) => '[' + String(x).padStart(3, '0') + ']').join(' ')}
+              </>
             ) : null}
           </div>
         )}
@@ -294,7 +302,11 @@ function MessageView({
         ))}
         {approvals.map((a, i) =>
           a.status === 'pending' ? (
-            <button key={a.id} className="approval" onClick={() => modal({ type: 'review', key: a.id })}>
+            <button
+              key={a.id}
+              className="approval"
+              onClick={() => modal({ type: 'review', key: a.id })}
+            >
               <CheckCheck size={16} />
               查看修改建议 {approvals.length > 1 ? i + 1 : ''}
               <ChevronRight size={15} />
@@ -349,7 +361,11 @@ function Opinions({
 }) {
   const [expanded, setExpanded] = useState(focus)
   return (
-    <details className="opinions" open={expanded} onToggle={(e) => setExpanded(e.currentTarget.open)}>
+    <details
+      className="opinions"
+      open={expanded}
+      onToggle={(e) => setExpanded(e.currentTarget.open)}
+    >
       <summary onClick={inspect}>
         <ChevronRight size={13} />
         <span>独立核对</span>
@@ -357,11 +373,14 @@ function Opinions({
           {rows
             .map(
               (r) =>
-                r.author + (r.kind === 'error' ? '（未能回复）' : r.kind === 'skip' ? '（跳过）' : ''),
+                r.author +
+                (r.kind === 'error' ? '（未能回复）' : r.kind === 'skip' ? '（跳过）' : ''),
             )
             .join('、')}
         </span>
-        {rows.some((r) => r.kind === 'error' || r.meta.warnings?.length) && <TriangleAlert size={13} />}
+        {rows.some((r) => r.kind === 'error' || r.meta.warnings?.length) && (
+          <TriangleAlert size={13} />
+        )}
       </summary>
       {expanded && children}
     </details>
@@ -376,7 +395,12 @@ function Live({ job }: { job: Job }) {
   useEffect(() => set(job.live), [job.live])
   useEffect(() => {
     const release = listenEngine(({ event, payload: p }) => {
-      if (event === 'draft' && p.topic === job.topic && p.batch === job.batch && p.round === job.round) {
+      if (
+        event === 'draft' &&
+        p.topic === job.topic &&
+        p.batch === job.batch &&
+        p.round === job.round
+      ) {
         set((old) => ({ ...old, [p.member]: p.text }))
       }
     })
@@ -592,7 +616,9 @@ export default function Chat({
                 后 40 条<ArrowDown size={13} />
               </button>
             )}
-            {job && !historic && <Live job={job} key={job.batch + '-' + job.round + '-' + job.phase} />}
+            {job && !historic && (
+              <Live job={job} key={job.batch + '-' + job.round + '-' + job.phase} />
+            )}
           </div>
         </div>
       )}

@@ -1,0 +1,4 @@
+# Windows x64, CPython 3.13. No system-wide installation. The portable build
+# uses the very same wheels and hashes (see scripts/package_windows.py).
+pypdf==7.4.2 --hash=sha256:50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7
+pywinpty==3.1.2 ; sys_platform == "win32" --hash=sha256:d968dc4300b497f048318387781ed9931dc0038815f25b4f642a1749448769cb

@@ -1,5 +1,6 @@
 """Versioned, declarative extensions. No eval, executable hooks, shell or network grants."""
 
+from . import host
 import json
 import re
 from . import themes
@@ -37,11 +38,11 @@ def discover(base):
     found = []
     path = base / "plugins"
     path.mkdir(mode=0o700, exist_ok=True)
-    if path.is_symlink():
+    if host.linked(path):
         raise ValueError("插件目录不能使用符号链接。")
     for f in sorted(path.glob("*.json"))[:80]:
         try:
-            if f.is_symlink() or not f.is_file() or f.stat().st_size > 128000:
+            if host.linked(f) or not f.is_file() or f.stat().st_size > 128000:
                 raise ValueError("文件不可用")
             plugin = check(json.loads(f.read_bytes()))
             if f.name != plugin["id"] + ".json":
@@ -64,13 +65,13 @@ def install(base, manifest):
     item = check(manifest)
     directory = base / "plugins"
     directory.mkdir(exist_ok=True, mode=0o700)
-    if directory.is_symlink():
+    if host.linked(directory):
         raise ValueError("插件目录不能使用符号链接。")
     raw = encode(item)
     if len(raw.encode()) > 128000:
         raise ValueError("插件过大。")
     path = directory / (item["id"] + ".json")
-    if path.is_symlink():
+    if host.linked(path):
         raise ValueError("插件文件不能使用符号链接。")
     import uuid
 

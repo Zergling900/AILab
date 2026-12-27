@@ -119,7 +119,12 @@ class Migration(unittest.TestCase):
 
     def test_symlink_source_rejected(self):
         link = self.root / "alias"
-        link.symlink_to(self.source)
+        if sys.platform == "win32":
+            import _winapi
+
+            _winapi.CreateJunction(str(self.source), str(link))
+        else:
+            link.symlink_to(self.source)
         with self.assertRaises(ValueError):
             legacy.scan(self.s, link)
 

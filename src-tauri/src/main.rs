@@ -3,8 +3,10 @@ mod broker;
 use broker::Broker;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(target_os = "macos")]
+use tauri::menu::{PredefinedMenuItem as Native, Submenu};
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem as Native, Submenu},
+    menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
     AppHandle, Emitter, Manager, RunEvent, State, WindowEvent,
 };
@@ -26,6 +28,11 @@ static EXIT: AtomicBool = AtomicBool::new(false);
 fn confirm_quit(app: AppHandle) {
     EXIT.store(true, Ordering::SeqCst);
     app.exit(0);
+}
+
+#[tauri::command]
+fn request_app_quit(app: AppHandle) {
+    request_quit(&app);
 }
 
 fn request_quit(app: &AppHandle) {
@@ -120,7 +127,11 @@ fn main() {
         });
     let app = builder
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![rpc, confirm_quit])
+        .invoke_handler(tauri::generate_handler![
+            rpc,
+            confirm_quit,
+            request_app_quit
+        ])
         .setup(|app| {
             let handle = app.handle().clone();
             app.manage(Broker::new(&handle));

@@ -1,4 +1,4 @@
-"""Exercise the exact signed engine protocol, PTY, file store and restart on fixtures only."""
+"""Exercise the packaged engine protocol, PTY, file store and restart on fixtures only."""
 
 import argparse
 import base64
@@ -20,14 +20,25 @@ from ailab3.store import Store
 
 class Client:
     def __init__(self, exe, home):
-        command = [str(exe)] if exe else [sys.executable, str(root / "engine/entry.py")]
+        if exe and exe.name == "entry.pyc":
+            command = [str(exe.with_name("python.exe")), "-I", "-B", "-X", "utf8", str(exe)]
+        else:
+            command = [str(exe)] if exe else [sys.executable, "-X", "utf8", str(root / "engine/entry.py")]
+        # Never reuse a developer's credentials, active providers or working directory.
+        env = {k: v for k, v in os.environ.items()
+               if k.upper() in {"SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "TEMP", "TMP",
+                                "TMPDIR", "PATH", "PATHEXT", "LANG", "LC_ALL"}}
         self.p = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             cwd=home,
             env={
-                **os.environ,
+                **env,
+                "HOME": str(home),
+                "USERPROFILE": str(home),
+                "LOCALAPPDATA": str(home / "AppData" / "Local"),
+                "APPDATA": str(home / "AppData" / "Roaming"),
                 "AILAB3_HOME": str(home),
                 "SHELL": "/bin/sh",
                 "HISTFILE": "/dev/null",
@@ -144,13 +155,18 @@ def main(exe, rows):
                 manifest=c.call("plugin.preview", path=str(root / "plugins/verification.json")),
             )
             term = c.call("term.open", cols=80, rows=26)
-            c.call("term.feed", data="printf 'test-%s-ok\\n' 153; pwd; stty size\r")
-            while b"26 80" not in c.terminal:
+            if os.name == "nt":
+                c.call("term.feed", data="echo test-15^3-ok & echo %CD:~-30% & echo done-3^21\r")
+                marker = b"done-321"
+            else:
+                c.call("term.feed", data="printf 'test-%s-ok\\n' 153; pwd; stty size\r")
+                marker = b"26 80"
+            while marker not in c.terminal:
                 event = c.next()
                 if event.get("event") == "pty-exit":
                     raise RuntimeError(c.terminal.decode(errors="replace")[-600:])
             assert b"test-153-ok" in c.terminal
-            assert ("/projects/" + c.topic).encode() in c.terminal
+            assert ("/projects/" + c.topic).encode() in c.terminal.replace(b"\\", b"/")
             same = c.call("term.open", cols=92, rows=23)
             assert term["pid"] == same["pid"] and b"test-153-ok" in base64.b64decode(same["data"])
             c.call("term.feed", data="exit\r")

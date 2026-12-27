@@ -1,5 +1,6 @@
 """On-demand AIScope bridge. Never writes preferences or opens a file without a user request."""
 
+from . import host
 from pathlib import Path
 import os
 import json
@@ -10,10 +11,11 @@ from .work import listing, local_name
 
 
 def parser():
-    bins = [os.environ.get("AISCOPE_FASTCORE"), shutil.which("aiscope_fastcore")]
+    command = "aiscope_fastcore.exe" if host.WINDOWS else "aiscope_fastcore"
+    bins = [os.environ.get("AISCOPE_FASTCORE"), shutil.which(command)]
     for folder in (".gemini", ".claude", ".codex", ".antigravity"):
         for nested in ("config", ""):
-            bins.append(Path.home() / folder / nested / "plugins/aiscope/bin/aiscope_fastcore")
+            bins.append(Path.home() / folder / nested / "plugins/aiscope/bin" / command)
     for p in (Path("/Applications"), Path.home() / "Applications"):
         for sub in ("Resources/bin", "MacOS", "Resources"):
             bins.append(p / "AIScope.app/Contents" / sub / "aiscope_fastcore")
@@ -22,12 +24,15 @@ def parser():
             str(p)
             for p in bins
             if p and Path(p).is_absolute() and os.access(p, os.X_OK) and Path(p).is_file()
+            and (not host.WINDOWS or Path(p).suffix.lower() == ".exe")
         ),
         None,
     )
 
 
 def samples():
+    if host.WINDOWS:
+        return None
     for folder in (Path("/Applications"), Path.home() / "Applications"):
         base = folder / "AIScope.app/Contents/Resources/docs/samples"
         if base.is_dir():
@@ -50,7 +55,7 @@ def catalogue(room):
 def resolve(room, which):
     if which.get("external"):
         path = Path(which["external"])
-        if not path.is_absolute() or path.is_symlink():
+        if not path.is_absolute() or host.linked(path):
             raise ValueError("请选择一个普通数据文件。")
     else:
         base = samples() if which.get("sample") else room
@@ -134,7 +139,8 @@ def view(room, which, frame=0, cutoff=3.0, native=False):
     if not exe:
         raise ValueError("请安装 AIScope 的 aiscope_fastcore 解析器，或使用原生程序打开。")
     args = ["cube", str(path), "--max-grid", "48"] if cube else ["md3", str(path), "--frame", str(frame)]
-    p = subprocess.run([exe, *args, "--cutoff", str(cutoff)], timeout=35, capture_output=True)
+    p = subprocess.run([exe, *args, "--cutoff", str(cutoff)], timeout=35, capture_output=True,
+                       creationflags=host.NO_WINDOW)
     if p.returncode or len(p.stdout) > 24 * 1024 * 1024:
         raise ValueError("AIScope 无法在侧栏解析此文件，请用原生程序确认。")
     value = json.loads(p.stdout)

@@ -8,6 +8,7 @@ import subprocess
 import threading
 import time
 import math
+from . import host
 
 
 def parse(rows, now):
@@ -71,7 +72,7 @@ class Quota:
         with self.lock:
             if time.time() - self.stamp < 120:
                 return self.snapshot()
-            path = shutil.which("codexbar") or next(
+            path = shutil.which("codexbar.exe" if host.WINDOWS else "codexbar") or next(
                 (
                     p
                     for p in [
@@ -79,14 +80,15 @@ class Quota:
                         "/opt/homebrew/bin/codexbar",
                         "/usr/local/bin/codexbar",
                     ]
-                    if os.path.isfile(p)
+                    if not host.WINDOWS and os.path.isfile(p)
                 ),
                 None,
             )
             if not path:
                 raise ValueError("未安装 CodexBar。仍可查看本地用量。")
             try:
-                p = subprocess.run([path, "usage", "--json"], capture_output=True, timeout=32)
+                p = subprocess.run([path, "usage", "--json"], capture_output=True, timeout=32,
+                                   creationflags=host.NO_WINDOW)
                 parsed = parse(json.loads(p.stdout), time.time())
             except (ValueError, OSError, subprocess.TimeoutExpired):
                 parsed = {}

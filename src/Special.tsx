@@ -1,3 +1,4 @@
+import { basename, windows } from './desktop'
 import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -22,7 +23,7 @@ function Pty() {
     if (!div.current) return
     let running = true
     const terminal = new Terminal({
-      fontFamily: '"SF Mono", Menlo, monospace',
+      fontFamily: '"SF Mono", Menlo, Consolas, monospace',
       fontSize: shown.editorSize,
       minimumContrastRatio: 4.5,
       lineHeight: 1.28,
@@ -37,7 +38,8 @@ function Pty() {
     let seq = -1,
       own = 0
     const backlog: any[] = []
-    const put = (data: string) => terminal.write(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
+    const put = (data: string) =>
+      terminal.write(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
     let chain = Promise.resolve()
     const send = (v: Record<string, unknown>) => {
       chain = chain
@@ -184,7 +186,12 @@ function Scope({ file }: { file?: FileRow }) {
       .then((x) => {
         const rows = file && !x.files.find((y) => id(y) === id(file)) ? [file, ...x.files] : x.files
         set(rows)
-        pick(file || rows.find((r) => !r.sample) || rows.find((r) => r.path.endsWith('.md3')) || rows[0])
+        pick(
+          file ||
+            rows.find((r) => !r.sample) ||
+            rows.find((r) => r.path.endsWith('.md3')) ||
+            rows[0],
+        )
       })
       .catch(fail)
   }, [file, t.id])
@@ -253,7 +260,7 @@ function Scope({ file }: { file?: FileRow }) {
   async function browse() {
     const p = await choose(false, false, ['md3', 'cube', 'cub', 'xyz'])
     if (typeof p !== 'string') return
-    const x: FileRow = { external: p, path: p.split('/').pop()!, size: 0, ts: 0 }
+    const x: FileRow = { external: p, path: basename(p), size: 0, ts: 0 }
     set((a) => [x, ...a.filter((y) => !y.external)])
     select(x)
   }
@@ -266,10 +273,12 @@ function Scope({ file }: { file?: FileRow }) {
             <IconButton label="只读打开数据" onClick={() => void browse().catch(fail)}>
               <FolderOpen />
             </IconButton>
-            {selected && (
+            {selected && !windows && (
               <IconButton
                 label="在 AIScope 应用打开"
-                onClick={() => void call('scope.load', { file: selected, native: true }).catch(fail)}
+                onClick={() =>
+                  void call('scope.load', { file: selected, native: true }).catch(fail)
+                }
               >
                 <ArrowUpRight />
               </IconButton>

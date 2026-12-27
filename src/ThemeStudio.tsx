@@ -1,3 +1,4 @@
+import { shortcut } from './desktop'
 import { useLayoutEffect, useRef, useState, lazy, Suspense, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -93,7 +94,9 @@ function Inks({
               value={field[2]}
               disabled={disabled}
               onChange={(e) =>
-                write(source.slice(0, offset) + e.target.value.toUpperCase() + source.slice(offset + 7))
+                write(
+                  source.slice(0, offset) + e.target.value.toUpperCase() + source.slice(offset + 7),
+                )
               }
             />
             {label}
@@ -255,7 +258,9 @@ export default function ThemeStudio({ incoming }: { incoming?: Palette }) {
         ? draft.installed.map((p) => (p.id === old.id ? replacement : p))
         : draft.installed.filter((p) => p.id !== old.id),
     })
-    note(replacement ? '已预览新版本，取消可恢复原版。' : '应用后将从本机主题列表移除，原文件保留。')
+    note(
+      replacement ? '已预览新版本，取消可恢复原版。' : '应用后将从本机主题列表移除，原文件保留。',
+    )
   }
 
   async function work(kind: string, operation: (live: () => boolean) => Promise<void>) {
@@ -422,7 +427,10 @@ export default function ThemeStudio({ incoming }: { incoming?: Palette }) {
         </div>
       ) : view === 'json' ? (
         <div className="proof json-pane">
-          <p>点色块调色，或用 ⌘A、⌘V 粘贴 Adatom 的主题。另存新主题时请更换 id 和名称。</p>
+          <p>
+            点色块调色，或用 {shortcut('A')}、{shortcut('V')} 粘贴 Adatom 的主题。另存新主题时请更换
+            id 和名称。
+          </p>
           <Inks source={json} write={writeJson} disabled={!!busy} />
           <textarea
             aria-label="主题 JSON"
@@ -542,7 +550,9 @@ export default function ThemeStudio({ incoming }: { incoming?: Palette }) {
                     await navigator.clipboard.writeText(json)
                     if (live()) note('已复制 JSON。')
                   } catch {
-                    throw Error('请在编辑区使用 ⌘A、⌘C 复制主题。')
+                    throw Error(
+                      '请在编辑区使用 ' + shortcut('A') + '、' + shortcut('C') + ' 复制主题。',
+                    )
                   }
                 })
               }

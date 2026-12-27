@@ -2001,3 +2001,13 @@ dialog footer {
   font-weight: 500;
   padding: 0 1px;
 }
+
+/* The Windows caption is outside the webview. No space for macOS traffic lights. */
+:root[data-platform='windows'] .sidebar .brand {
+  height: 58px;
+  margin-bottom: 6px;
+}
+:root[data-platform='windows'] .narrow .top,
+:root[data-platform='windows'] .has-tool .top {
+  padding-left: 16px;
+}
