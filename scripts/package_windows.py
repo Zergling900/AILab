@@ -172,20 +172,12 @@ def assemble(args, folder):
         unpack(fetch(args.cache, url, checksum, args.offline), engine)
     (engine / "python313._pth").write_bytes(b"python313.zip\r\n.\r\n")
     copy_code(engine)
-    from guide import render
+    from guide import copy_examples, render
 
     (folder / "开始使用.html").write_text(render(), encoding="utf-8")
     text_copy(ROOT / "docs/WINDOWS.md", folder / "请先阅读.txt")
     text_copy(ROOT / "docs/USER_GUIDE.md", folder / "使用手册.txt")
-    samples = folder / "示例"
-    samples.mkdir()
-    for name in [
-        "plugins/verification.json",
-        "themes/examples/reed.adatom-theme.json",
-        "docs/examples/adatom-demo.csv",
-        "docs/examples/adatom-demo.md",
-    ]:
-        shutil.copyfile(ROOT / name, samples / Path(name).name)
+    copy_examples(folder)
     from notices import generate
 
     generate(folder / "Third-party notices.txt", args.target)

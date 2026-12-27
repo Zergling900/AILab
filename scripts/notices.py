@@ -2,6 +2,9 @@
 
 import json
 import subprocess
+import sys
+import sysconfig
+from importlib.metadata import distribution
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +64,19 @@ def rust_dependencies(target):
             )
 
 
+def mac_runtime():
+    locations = [Path(sysconfig.get_path("stdlib")), Path(sys.base_prefix)]
+    python = next((p / "LICENSE.txt" for p in locations if (p / "LICENSE.txt").is_file()), None)
+    pi = distribution("pyinstaller")
+    copying = next((pi.locate_file(p) for p in pi.files or [] if p.name == "COPYING.txt"), None)
+    if not python or not copying:
+        raise RuntimeError("Missing CPython or PyInstaller license in this build environment")
+    return (
+        f"CPython {sys.version.split()[0]}\n{python.read_text(encoding='utf-8')}\n\n"
+        f"PyInstaller {pi.version}\n{copying.read_text(encoding='utf-8')}"
+    )
+
+
 def generate(output, target):
     inventory = []
     texts = {}
@@ -82,15 +98,31 @@ def generate(output, target):
                 texts.setdefault(body, []).append(key + " / " + item.name)
     if not any(line.startswith("npm  react ") for line in inventory):
         raise RuntimeError("Run pnpm install --frozen-lockfile before packaging.")
+    is_mac = target.endswith("-apple-darwin")
+    runtime = (
+        "CPython and PyInstaller notices follow below. macOS provides WebKit and PDFKit.\n"
+        if is_mac
+        else "Python and the Windows wheels have additional notices under engine/.\n"
+        "Microsoft Edge WebView2 runtime is provided by the operating environment.\n"
+    )
     header = (
         "AILab3 | Third-party software\n"
         "Dependency inventory and upstream notices. Includes some build-time components.\n"
-        "Python and the Windows wheels have additional notices under engine/.\n"
-        "Microsoft Edge WebView2 runtime is provided by the operating environment.\n"
+        f"{runtime}"
         "Rust crate sources: https://crates.io/crates/<name>/<version>\n"
         "Frontend package sources: https://www.npmjs.com/package/<name>/v/<version>\n\n"
     )
     blocks = ["\n".join(labels) + "\n\n" + text for text, labels in texts.items()]
+    if is_mac:
+        blocks.insert(0, mac_runtime())
+    blocks.insert(
+        0,
+        "Optional external interoperability, not bundled: AIScope by Atsushi M. Ito.\n"
+        "https://github.com/atsushi-m-ito/AIScope\n"
+        "This independent integration does not imply endorsement.\n"
+        "Upstream notices for reference only, not a license for AILab3:\n\n"
+        + (ROOT / "docs/licenses/AIScope.txt").read_text(encoding="utf-8"),
+    )
     output.write_text(
         header + "\n".join(inventory) + "\n\n" + "\n\n---\n\n".join(blocks), encoding="utf-8"
     )

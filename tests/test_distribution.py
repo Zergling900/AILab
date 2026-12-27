@@ -14,6 +14,8 @@ from zipfile import ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "engine")]
 import guide
+import installer_windows
+import package_macos
 import package_windows as pack
 from ailab3 import __version__
 from verify_package import verify
@@ -125,3 +127,42 @@ class Distribution(unittest.TestCase):
         self.assertNotRegex(html, "<script|<iframe|<img|<link |<form|javascript:")
         self.assertNotIn("<script", guide.inline("<script>untrusted</script>"))
         self.assertIn('href="https://developer.microsoft.com/', html)
+
+    def test_platform_guides_and_example_allowlist(self):
+        mac = guide.render("macos")
+        self.assertIn("macos-arm64", mac)
+        self.assertIn("⌘F", mac)
+        self.assertNotIn("windows-x64-setup.exe", mac)
+        self.assertIn("windows-x64-setup.exe", guide.render())
+        guide.copy_examples(self.root)
+        self.assertEqual(
+            {p.name for p in (self.root / "示例").iterdir()},
+            {"verification.json", "reed.adatom-theme.json", "adatom-demo.csv", "adatom-demo.md"},
+        )
+
+    def test_mac_bundle_rejects_private_material_and_escaping_links(self):
+        app = self.root / "Test.app"
+        app.mkdir()
+        secret = app / "desk.sqlite3"
+        secret.write_bytes(b"fixture")
+        with self.assertRaisesRegex(ValueError, "Unexpected file"):
+            package_macos.check_contents(app)
+        if sys.platform == "darwin":
+            other = self.root / "Link.app"
+            other.mkdir()
+            (other / "external").symlink_to(secret)
+            with self.assertRaisesRegex(ValueError, "link"):
+                package_macos.check_contents(other)
+
+    def test_windows_setup_requires_verified_source_and_isolated_ci(self):
+        archive = self.root / (pack.STEM + ".zip")
+        archive.write_bytes(b"changed")
+        archive.with_suffix(".sha256").write_text("0" * 64 + "  " + archive.name)
+        with self.assertRaisesRegex(ValueError, "digest"):
+            installer_windows.build(archive)
+        with (
+            patch.dict("os.environ", {"RUNNER_ENVIRONMENT": "self-hosted"}),
+            self.assertRaisesRegex(ValueError, "GitHub-hosted"),
+        ):
+            installer_windows.test_installer(archive)
+        self.assertFalse((self.root / (installer_windows.NAME + ".exe")).exists())

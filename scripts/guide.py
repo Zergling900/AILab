@@ -5,10 +5,26 @@ are supported. No script, web font, remote image, or arbitrary HTML is copied.
 """
 
 import re
+import shutil
 from html import escape
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
+
+
+def copy_examples(folder):
+    samples = folder / "示例"
+    samples.mkdir()
+    for name in (
+        "plugins/verification.json",
+        "themes/examples/reed.adatom-theme.json",
+        "docs/examples/adatom-demo.csv",
+        "docs/examples/adatom-demo.md",
+    ):
+        source = DOCS.parent / name
+        if source.is_symlink() or not source.resolve().is_relative_to(DOCS.parent):
+            raise ValueError(f"Unsafe example path: {name}")
+        shutil.copyfile(source, samples / source.name)
 
 
 def inline(text):
@@ -20,9 +36,10 @@ def inline(text):
     )
 
 
-def render():
+def render(platform="windows"):
+    first = {"windows": "WINDOWS.md", "macos": "MACOS.md"}[platform]
     toc, body = [], []
-    for file in ["WINDOWS.md", "USER_GUIDE.md"]:
+    for file in [first, "USER_GUIDE.md"]:
         lines = (DOCS / file).read_text(encoding="utf-8").splitlines()
         active = ""
         for line in [*lines, ""]:
@@ -67,7 +84,8 @@ def render():
                 )
             else:
                 body.append(f"<p>{inline(line)}</p>")
-    return HEADER + "\n".join(toc) + "</nav><main>" + "\n".join(body) + FOOTER
+    header = HEADER.replace("Ctrl+F", "⌘F") if platform == "macos" else HEADER
+    return header + "\n".join(toc) + "</nav><main>" + "\n".join(body) + FOOTER
 
 
 HEADER = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">

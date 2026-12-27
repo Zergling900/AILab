@@ -36,8 +36,9 @@ def main():
         "--offline", action="store_true", help="require existing Cargo and Windows caches"
     )
     parser.add_argument(
-        "--out", type=Path, default=ROOT / "out/windows", help="new Windows output folder"
+        "--installer", action="store_true", help="also build a DMG or Windows per-user installer"
     )
+    parser.add_argument("--out", type=Path, help="new distribution output folder")
     args = parser.parse_args()
     if (
         sys.version_info[:2] != (3, 13)
@@ -50,6 +51,9 @@ def main():
         parser.error("Use a Windows x64 or macOS build host.")
     if args.gui and not (win and args.package):
         parser.error("--gui requires --package on Windows.")
+    if args.installer and not args.package:
+        parser.error("--installer requires --package.")
+    out = (args.out or ROOT / "out" / ("windows" if win else "macos")).resolve()
     os.environ.update(
         PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1", AILAB3_TEST_PYTHON=sys.executable
     )
@@ -86,6 +90,8 @@ def main():
         return
     if not win:
         run("bash", "scripts/build-macos.sh")
+        if args.installer:
+            python("package_macos.py", "--out", str(out))
         return
     from package_windows import STEM
 
@@ -93,7 +99,6 @@ def main():
     run("cargo", "build", *compile_flags)
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "src-tauri/target"))
     exe = target_dir / TARGET / "release/ailab3.exe"
-    out = args.out.resolve()
     python(
         "package_windows.py",
         "--exe",
@@ -103,6 +108,8 @@ def main():
         *(["--offline"] if args.offline else []),
     )
     python("check_windows.py", str(out / (STEM + ".zip")), *(["--gui"] if args.gui else []))
+    if args.installer:
+        python("installer_windows.py", str(out / (STEM + ".zip")))
 
 
 if __name__ == "__main__":

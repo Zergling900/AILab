@@ -74,6 +74,10 @@ def verify(path):
             "Third-party notices.txt",
         }
         private = {
+            "aiscope.app",
+            "aiscope.exe",
+            "aiscope_fastcore",
+            "aiscope_fastcore.exe",
             ".git",
             ".local",
             ".venv",
