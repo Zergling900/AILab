@@ -54,6 +54,8 @@ def isolated_env(temp):
         PYTHONUTF8="1",
         WEBVIEW2_USER_DATA_FOLDER=str(temp / "webview"),
     )
+    for key in ("LOCALAPPDATA", "APPDATA", "WEBVIEW2_USER_DATA_FOLDER"):
+        Path(env[key]).mkdir(exist_ok=True)
     return env
 
 
@@ -114,11 +116,27 @@ def gui_startup(folder, temp):
     env = isolated_env(temp)
     data = Path(env["AILAB3_HOME"])
     require(not data.exists(), "GUI test requires a new data directory")
-    proc = subprocess.Popen([str(folder / "AILab3.exe")], cwd=folder, env=env)
+    log = temp / "desktop-startup.log"
+    env["RUST_BACKTRACE"] = "1"
+    with log.open("wb") as output:
+        proc = subprocess.Popen(
+            [str(folder / "AILab3.exe")], cwd=folder, env=env, stdin=subprocess.DEVNULL,
+            stdout=output, stderr=subprocess.STDOUT,
+        )
+
+    def check_alive():
+        code = proc.poll()
+        if code is not None:
+            raise RuntimeError(
+                f"Windows desktop exited with {code} (0x{code & 0xFFFFFFFF:08X}). "
+                f"Engine initialized: {(data / 'desk.sqlite3').exists()}. "
+                + log.read_bytes()[-4096:].decode("utf-8", errors="replace")
+            )
+
     try:
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
-            require(proc.poll() is None, "Windows desktop process exited before initial sync")
+            check_alive()
             if any(
                 p.is_dir() and re.fullmatch(r"[a-f0-9]{20}", p.name)
                 for p in (data / "projects").glob("*")
@@ -131,6 +149,10 @@ def gui_startup(folder, temp):
                     )
                 finally:
                     db.close()
+                time.sleep(1)
+                check_alive()
+                if b"System tray unavailable" in log.read_bytes():
+                    print("Notification area unavailable. Close exits this desktop session.")
                 print("PASS: WebView2 frontend requested its first topic, no calls")
                 return
             time.sleep(0.25)

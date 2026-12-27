@@ -25,6 +25,7 @@ async fn rpc(state: State<'_, Broker>, method: String, params: Value) -> Result<
     state.call(method, params).await
 }
 static EXIT: AtomicBool = AtomicBool::new(false);
+static TRAY: AtomicBool = AtomicBool::new(false);
 #[tauri::command]
 fn confirm_quit(app: AppHandle) {
     EXIT.store(true, Ordering::SeqCst);
@@ -142,38 +143,63 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             app.manage(Broker::new(&handle));
-            app.manage(typography::Fonts::new(
-                &app.path().app_local_data_dir()?,
-                false,
-            ));
-            let open = MenuItem::with_id(app, "open", "打开工作台", true, None::<&str>)?;
-            let new_topic = MenuItem::with_id(app, "new", "新建课题…", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "退出 AILab3", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &new_topic, &quit])?;
-            let _tray = TrayIconBuilder::new()
-                .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("AILab3 · 科研工作台")
-                .menu(&menu)
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "open" => show(app),
-                    "new" => {
-                        show(app);
-                        let _ = app.emit("new-topic", ());
-                    }
-                    "quit" => request_quit(app),
-                    _ => (),
-                })
-                .build(app)?;
+            // An isolated workbench must never read the normal profile's font files.
+            let root = std::env::var_os("AILAB3_HOME")
+                .filter(|p| !p.is_empty())
+                .map(std::path::PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .map(Ok)
+                .unwrap_or_else(|| app.path().app_local_data_dir())?;
+            app.manage(typography::Fonts::new(&root, false));
+            // A desktop session without a notification area must still be usable.
+            match install_tray(app) {
+                Ok(()) => TRAY.store(true, Ordering::SeqCst),
+                Err(e) => eprintln!("System tray unavailable: {e}"),
+            }
             Ok(())
         })
         .on_window_event(|window, ev| {
             if let WindowEvent::CloseRequested { api, .. } = ev {
                 api.prevent_close();
-                let _ = window.hide();
+                if TRAY.load(Ordering::SeqCst) {
+                    let _ = window.hide();
+                } else {
+                    request_quit(window.app_handle());
+                }
             }
         })
         .build(tauri::generate_context!())
         .expect("Failed to start AILab3");
+    run(app)
+}
+
+fn install_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let open = MenuItem::with_id(app, "open", "打开工作台", true, None::<&str>)?;
+    let new_topic = MenuItem::with_id(app, "new", "新建课题…", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "退出 AILab3", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &new_topic, &quit])?;
+    let _tray = TrayIconBuilder::new()
+        .icon(
+            app.default_window_icon()
+                .ok_or("missing tray icon")?
+                .clone(),
+        )
+        .tooltip("AILab3 · 科研工作台")
+        .menu(&menu)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "open" => show(app),
+            "new" => {
+                show(app);
+                let _ = app.emit("new-topic", ());
+            }
+            "quit" => request_quit(app),
+            _ => (),
+        })
+        .build(app)?;
+    Ok(())
+}
+
+fn run(app: tauri::App) {
     app.run(|handle, event| match event {
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show(handle),
