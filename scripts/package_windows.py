@@ -32,8 +32,29 @@ WHEELS = {
 LOADER_HASH = "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"
 STEM = f"AILab3-{VERSION}-windows-x64"
 # A positive list prevents a forgotten local experiment in engine/ from being shared.
-MODULES = """__init__ app chat host import_files intake knowledge legacy memory packet
-plugins providers quota readers scope shares store themes transcripts win_terminal work""".split()
+MODULES = [
+    "__init__",
+    "app",
+    "chat",
+    "host",
+    "import_files",
+    "intake",
+    "knowledge",
+    "legacy",
+    "memory",
+    "packet",
+    "plugins",
+    "providers",
+    "quota",
+    "readers",
+    "scope",
+    "shares",
+    "store",
+    "themes",
+    "transcripts",
+    "win_terminal",
+    "work",
+]
 
 
 def digest(path):
@@ -46,7 +67,7 @@ def dependencies():
     requirements = (ROOT / "requirements-windows.txt").read_text(encoding="utf-8")
     for name, url in WHEELS.items():
         match = re.search(
-            rf"^{name}==([\d.]+)[^\n]*--hash=sha256:([a-f0-9]{{64}})$", requirements, re.M
+            rf"^{name}==([\d.]+)[^\n]*--hash=sha256:([a-f0-9]{{64}})$", requirements, re.MULTILINE
         )
         if not match or f"/{name}-{match[1]}-" not in url:
             raise ValueError(f"{name} wheel differs from the pinned requirements")

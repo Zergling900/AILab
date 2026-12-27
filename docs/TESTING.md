@@ -9,6 +9,7 @@
 | 引擎和界面测试 | `pnpm.cmd test` | `pnpm test` |
 | 跨层开发检查 | `.\.local\venv\Scripts\python.exe -X utf8 scripts\verify.py` | `python3 scripts/verify.py` |
 | 构建并检查可分发应用 | `.\.local\venv\Scripts\python.exe -X utf8 scripts\verify.py --package --gui` | `python3 scripts/verify.py --package` |
+| 连同安装包一起生成 | 在上一行末尾加 `--installer`，需 Inno Setup 6 | 在上一行末尾加 `--installer`，会挂载并推出测试 DMG |
 
 `verify.py` 在收到第一个失败退出码时停止，避免用旧文件冒充新结果。它使用本次启动的解释器运行引擎测试。以下单项命令中的 `python` 表示项目 CPython 3.13，可改用上述相对路径。
 
@@ -57,7 +58,9 @@ macOS 默认使用 PDFKit，未另装 pypdf 时会跳过一条 Windows 专用解
 
 两个环境分开验收，任一失败都会显示具体失败步骤。先在 Actions 里确认 **分支和提交号**。没有 Job 时检查工作流 YAML 语法，只有 Windows 失败时先看 Python、文件系统、ConPTY 和 WebView2 的错误。历史失败属于旧提交，修复后的结果会出现在新提交下。收到通知不意味着主分支已更新。
 
-权限只读，checkout 不保留仓库凭据。工作流没有模型密钥、发布令牌或对外分发步骤。通过推送或手动触发的 Windows 成功构建可下载短期产物，PR 不上传应用。CI 只能核对声明的场景，仍应按上方清单做日常体验检查。
+两台构建机只读仓库，checkout 不保留凭据。测试不使用模型密钥。PR 不上传应用。Windows 托管主机从已核验的 ZIP 生成安装程序，在临时目录试装，对比每个文件，启动 WebView2，卸载并核对临时数据库仍在。Mac 验证磁盘映像、安装副本和 arm64 架构，推出映像后再检查签名、终端、导入和主题。
+
+私有仓库的版本标签另走[发布工作流](RELEASE.md)，只有上传和发布步骤所在的任务需要写入 Releases。离线单测覆盖版本标签、拒绝公开仓库、跳过错误提交和过期产物、文件清单、上传后损坏以及保护已有草稿。CI 只能核对声明的场景，仍应按上方清单做日常体验检查。
 
 ## 5. 真实服务验证与性能回归
 

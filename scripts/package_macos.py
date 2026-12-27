@@ -74,7 +74,8 @@ def check_contents(app):
     ):
         if not os.access(binary, os.X_OK):
             raise ValueError("Missing executable: " + binary.name)
-        run("lipo", "-verify_arch", "arm64", binary)
+        # Xcode 16 interprets every argument after -verify_arch as an architecture.
+        run("lipo", binary, "-verify_arch", "arm64")
     run("codesign", "--verify", "--deep", "--strict", root)
 
 

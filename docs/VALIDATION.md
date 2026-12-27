@@ -1,6 +1,10 @@
 # 验证记录
 
-## 0.6.0 Windows x64 试用版与双平台验收
+## 0.6.0 发行包
+
+正式安装包的校验值以 [v0.6.0 Release](https://github.com/Zergling900/AIlab3/releases/tag/v0.6.0) 及随包摘要为准，按标签和提交查看 [Actions](https://github.com/Zergling900/AIlab3/actions)。可按[验收指南](TESTING.md)复核实际交付件。下方预览版的哈希不能用于校验正式包。
+
+## 历史记录 · Windows x64 预览版与双平台验收
 
 2026-12-27 UTC，应用与测试代码提交 [2d32c30](https://github.com/Zergling900/AIlab3/commit/2d32c302408e1989d0576d001f4a337147c2add6)。[GitHub Actions 原生验收](https://github.com/Zergling900/AIlab3/actions/runs/52147640508) 两项任务均成功。链接访问权限与仓库一致。后续纯文档更新不改变该压缩包。
 

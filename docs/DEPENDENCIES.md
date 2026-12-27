@@ -6,8 +6,8 @@
 
 | 平台 | 运行时需要 | 已包含 | 适用范围 |
 | --- | --- | --- | --- |
-| Windows 11 x64 | 本机可写的用户目录、[Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | 桌面程序、CPython 3.13.17 x64、SQLite、pypdf、pywinpty、离线手册和示例 | 便携 ZIP，完整解压运行。未提供原生 ARM64、32 位或 MSIX 包。 |
-| macOS 13+ Apple Silicon | 系统 WKWebView、PDFKit、WebKit、可写的用户目录 | 桌面程序、冻结的 Python 引擎、Swift 读取工具 | 构建目标为 13.0；实际系统覆盖以[验证记录](VALIDATION.md)为准。 |
+| Windows 11 x64 | 本机可写的用户目录、[Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | 桌面程序、CPython 3.13.17 x64、SQLite、pypdf、pywinpty、离线手册和示例 | 当前用户安装程序或便携 ZIP。未提供原生 ARM64、32 位或 MSIX 包。 |
+| macOS 13+ Apple Silicon | 系统 WKWebView、PDFKit、WebKit、可写的用户目录 | DMG、桌面程序、冻结的 Python 引擎、Swift 读取工具、离线手册和示例 | 构建目标为 13.0，实际系统覆盖以[验证记录](VALIDATION.md)为准。 |
 
 两个版本都不需要用户另配 Git、Python、Node.js、Rust、Docker、远程数据库或本机常驻 Web 服务。普通笔记、检索、导入本地文档和文件管理可离线使用。联网服务、模型账号和外部工具另计。暂未提供 Linux 桌面构建。
 
@@ -40,7 +40,8 @@
 | [Rust / Cargo](https://rustup.rs/) | CI 使用 1.101.0，附 rustfmt | Windows 使用 x86_64-pc-windows-msvc。Mac 使用 aarch64-apple-darwin。 |
 | [CPython](https://www.python.org/downloads/) | 3.13.x，常规带 GIL 版本 | 引擎、测试、构建。Windows 的字节码与原生扩展依赖 3.13 ABI。 |
 | Windows | Visual Studio 2022 Build Tools 的「使用 C++ 的桌面开发」、MSVC x64、Windows 10 或 11 SDK、WebView2 | 编译 Tauri 桌面程序。安装后重新打开 PowerShell。 |
-| macOS | Xcode 命令行工具和 macOS SDK | Swift、Clang、codesign、ditto。建议 Apple Silicon 原生终端。 |
+| Windows 安装程序 | [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 以上的 6.x，使用 ISCC.exe | 仅生成 Setup 时需要。使用 6.x 默认安装路径或把编译器加入 PATH。 |
+| macOS | Xcode 命令行工具和 macOS SDK | Swift、Clang、codesign、lipo、ditto 和 hdiutil。请使用 Apple Silicon 原生终端。 |
 
 平台前置条件见 [Tauri 官方安装指南](https://v2.tauri.app/start/prerequisites/)。无需另外安装全局 Tauri CLI。首次构建需要访问 npm、crates.io、Rust 发布源和 PyPI。Windows 打包还需 python.org 的嵌入式运行时及 files.pythonhosted.org 的轮子。GitHub Actions 的测试不需要仓库私密变量或模型密钥。
 
@@ -68,4 +69,4 @@
 - [Windows 依赖](../requirements-windows.txt) 和 [Mac 依赖](../requirements-build.txt) 均固定版本、SHA-256 和对应平台的轮子。仅更新版本号会导致哈希校验失败。不要通过移除校验来解决。
 - [Windows 打包器](../scripts/package_windows.py) 内固定 [Windows embeddable package 3.13.17 x64](https://www.python.org/downloads/release/python-31317/) 和两个轮子的地址。微软加载器由 webview2-com-sys 0.39.1 提供，MSVC 使用静态版本。GNU/LLVM 交叉构建另带经哈希核对的 WebView2Loader.dll。
 - 更新 Python 次版本时同时更新开发解释器约束、嵌入包、`._pth`、pywinpty ABI、打包清单、协议测试及 CI。跨系统验证后再分发。
-- 不提交 node_modules、Cargo target、下载缓存、虚拟环境或用户库。Windows 应用随附 `Third-party notices.txt`、Python 许可及轮子内的上游声明。公开发布前需复核实际分发文件及各项许可。
+- 不提交 node_modules、Cargo target、下载缓存、虚拟环境或用户库。两平台随附 `Third-party notices.txt`，Windows 另见 Python 许可及轮子内的上游声明。[AIScope](AISCOPE.md) 是独立的外部程序。公开发布前需复核实际分发文件及各项许可。

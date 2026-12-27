@@ -1,6 +1,6 @@
 # AILab3
 
-个人科研工作台 · Windows 11 x64 试用版 / macOS Apple Silicon · 0.6.0
+个人科研工作台 · macOS Apple Silicon / Windows 11 x64 · 0.6.0
 
 直接告诉助手想做什么。日常工作由一位成员答复，需要交叉检查时再邀请其他成员。课题进展从原始对话和已确认的研究记录中读取，待办清单按需使用。
 
@@ -10,12 +10,21 @@
 
 | 我想做什么 | 阅读 |
 | --- | --- |
-| 在 Windows 试用 | [解压、首次启动、自己的 AI 账号、故障排查](docs/WINDOWS.md) |
+| 在 Mac 安装 | [打开 DMG、拖入应用、升级与备份](docs/MACOS.md) |
+| 在 Windows 安装 | [安装版与免安装版、首次启动、自己的 AI 账号、故障排查](docs/WINDOWS.md) |
 | 从零用到多位助手协作 | [使用手册](docs/USER_GUIDE.md) |
 | 配好开发环境，自己构建 | [环境和依赖](docs/DEPENDENCIES.md) · [开发与打包](docs/DEVELOPMENT.md) |
 | 验收安装包或参与改进 | [测试与验收](docs/TESTING.md) · [贡献说明](CONTRIBUTING.md) · [隐私与问题报告](SECURITY.md) |
 
-Windows 用户请将 **AILab3-0.6.0-windows-x64.zip** 全部解压，打开 **开始使用.html** 或 **AILab3.exe**。需要微软 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。当前试用包未签名，只使用可信来源。GitHub 的源代码压缩包需要另行编译。应用不附带任何人的模型登录或研究库。
+有仓库读取权限的用户可从 [GitHub Releases](https://github.com/Zergling900/AIlab3/releases/latest) 选择安装包。收到维护者单独发来的安装包也可直接安装。GitHub 自动提供的 Source code 压缩包需要自行编译。
+
+| 电脑 | 选择的文件 | 使用方式 |
+| --- | --- | --- |
+| Apple 芯片 Mac | `*-macos-arm64.dmg` | 打开后把 AILab3 拖入「应用程序」 |
+| Windows 11 x64 | `*-windows-x64-setup.exe` | 安装到当前用户目录，在开始菜单打开 |
+| Windows 免安装 | `*-windows-x64.zip` | 全部解压后双击 AILab3.exe |
+
+每个文件附同名 .sha256。升级前完整退出并备份数据。Mac 使用临时签名，未做 Developer ID 签名和公证。Windows 未签名，需要微软 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。请核对可信来源和校验值，保留系统安全设置。应用不附带模型登录、研究库或 [AIScope 程序](docs/AISCOPE.md)。
 
 ## 已有应用时
 
@@ -122,6 +131,6 @@ AILab3 与 Adatom 共用 `adatom.theme.v1`。任选一套[内置主题](themes/b
 - 安装前端依赖用 `pnpm install --frozen-lockfile`。按平台安装锁定的 Python 依赖后，用 `pnpm test` 运行引擎和界面测试。
 - `pnpm tauri dev` 默认使用单独的 `.local/dev-data`。Windows 开发环境请在项目下创建 `.local/venv`。
 - Windows 构建并检查 ZIP 用 `python scripts/verify.py --package --gui`。macOS 使用 `python3 scripts/verify.py --package`。请使用相应虚拟环境的解释器。直接运行 `tauri build` 不会完成引擎装配。
-- 自动化检查使用合成资料，不需要模型账号。GitHub Actions 的 Windows 构建成功后会短期保留试用包和文件校验值。仓库的可见性和授权由维护者另行决定。
+- 加 `--installer` 生成平台安装包，Windows 另需 Inno Setup 6。自动化检查使用合成资料，不需要模型账号。[版本发布指南](docs/RELEASE.md)说明如何用版本标签创建私有 Release。
 
 [设计与数据流](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [版本记录](CHANGELOG.md) · [后续计划](docs/PLAN.md)

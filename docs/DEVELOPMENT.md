@@ -1,6 +1,6 @@
 # 开发、构建与私下分发
 
-已经收到 Windows 试用 ZIP 时，直接使用[首次运行说明](WINDOWS.md)。本页的命令面向需要修改代码或自行生成应用的开发者。所有命令从仓库根目录执行。建议先在全新目录完成一次构建，确认原有开发环境没有提供未记录的依赖。
+已经收到安装包时，直接使用 [Windows](WINDOWS.md) 或 [Mac](MACOS.md) 的首次运行说明。本页的命令面向需要修改代码或自行生成应用的开发者。所有命令从仓库根目录执行。建议先在全新目录完成一次构建，确认原有开发环境没有提供未记录的依赖。
 
 ## 获取代码
 
@@ -12,7 +12,7 @@ cd AIlab3
 git status -sb
 ```
 
-本次 Windows 支持在 `windows/private-preview` 分支。尚未合入默认分支时，从上述完整克隆执行 `git switch windows/private-preview`，再继续。用源码 ZIP 的开发者要先在网页选择对应分支，解压到一个新的本机目录。若目录下缺少 `scripts/verify.py`，检查是否拿到了旧版源码。仅使用 Windows 应用包的朋友无需取得仓库权限。
+默认分支 main 提供 Mac 和 Windows 两种构建。要复现某次发布，可在全新克隆中用 `git switch --detach v0.6.0` 检出对应标签。用源码 ZIP 的开发者请解压到一个新的本机目录。仅使用已编译应用的朋友无需取得仓库权限。
 
 ### 目录速查
 
@@ -81,6 +81,16 @@ Get-ChildItem .\out\windows
 
 打包器编译 Tauri Release，拷贝经过核对的 Python 嵌入包和轮子，将引擎清单中的模块编译为字节码，加入示例、指南、第三方声明与逐文件清单。MSVC 默认静态链接 WebView2 加载器，完整 WebView2 Runtime 仍由系统提供。打包没有安装服务或注册表步骤。
 
+### 同时生成安装程序
+
+安装 [Inno Setup 6](https://jrsoftware.org/isdl.php)（至少 6.3），使用 `--package --gui --installer`。如果上一步已经生成 ZIP，可直接运行下面的命令复用它。
+
+```powershell
+& $py -X utf8 scripts\installer_windows.py out\windows\AILab3-0.6.0-windows-x64.zip
+```
+
+脚本检查 ZIP 摘要、版本和内容后，使用 [安装模板](../scripts/installer.iss) 生成同目录的 `*-windows-x64-setup.exe` 和 `*-windows-x64-setup.sha256`。本地构建只生成文件。仅隔离的 GitHub 托管 Windows 测试机会自动试装和卸载。
+
 ## macOS Apple Silicon
 
 首次安装或确认 Xcode 命令行工具。使用与依赖清单匹配的 Node、Python 和 Rust。首次使用 `xcode-select --install` 会打开系统安装界面，已安装时跳过。
@@ -112,17 +122,14 @@ python3 scripts/verify.py --package
 
 `scripts/build-macos.sh` 和 `scripts/pack-engine.sh` 兼容开发机已有的 `.local/env`。该文件若存在，会被当作本地 shell 配置载入。新克隆无需创建它；只使用本人信任的文件。Tauri 需要本机文件事件服务。若出现 FSEventStreamStart 失败，在正常桌面开发终端重新执行，并检查目录可访问性。
 
+如需发给另一位 Mac 用户，运行 `python3 scripts/verify.py --package --installer`。另外生成 `out/macos/AILab3-0.6.0-macos-arm64.dmg` 和同名 `.sha256`。命令会只读挂载新映像，复制应用、推出映像，再检查复制后的签名与引擎。已有输出时请用 `--out out/macos-next` 等新目录。打包依赖构建环境里 CPython 和 PyInstaller 自带的许可文本。
+
 ## 环境与缓存
 
 - `pnpm install --frozen-lockfile`、`cargo ... --locked` 和 `pip ... --require-hashes` 分别核对三个生态的依赖。修改应用版本时同步 package.json、Cargo.toml、Cargo.lock、tauri.conf.json 和引擎 `__version__`，测试会检查一致性。
 - 首次联网构建后，Windows 运行时下载物保存在 `.local/windows-packages`。已经备好 pnpm 与 Cargo 缓存和已安装的 Python 依赖时，可用 `pnpm install --offline --frozen-lockfile` 和 `scripts/verify.py --offline --package` 重验。少一个缓存文件就应报错，不能关闭校验。
 - 所有命令都在自己的仓库执行。`.local/dev-data` 可能含调试会话，不要把整个项目文件夹发给别人。如果生成发布包，使用全新、已核对的源码和空输出目录。
 
-## 通过 GitHub Actions 拿到 Windows 包
+## 通过 GitHub 获取安装包
 
-1. 打开仓库的 Actions，选择 **Desktop tests**。在对应分支的记录里核对提交编号，确认 Windows 任务成功。两个平台都通过再标记为双平台验收通过。
-2. 工作流只把 Windows ZIP 与 SHA-256 作为 `AILab3-windows-x64` 构建产物保留 7 天。下载后先解开 GitHub 包装的外层 ZIP。里面的应用 ZIP 与校验文件才是给朋友的两个文件。不可把仓库的 Source code ZIP 当成安装包。
-3. 按[测试指南](TESTING.md)核对文件与首次启动。建议通过仅对受邀者开放的渠道分享这两个文件，用独立的可信方式核对校验值。朋友无需仓库权限。要长期留存该版本，请在构建产物到期前另存。
-4. 发布前先确认没有个人资料、授权信息及实验数据。签名、公开范围和开源许可属于独立的发布决策。字节码和应用的前端资源可以被分析，不能当作保密手段。
-
-开发分支、仓库访问权限与软件授权彼此独立。CI 不会自动创建公开 Release、修改仓库可见性或把文件发给其他人。
+正式交付请使用 [GitHub Releases](https://github.com/Zergling900/AIlab3/releases)，选择需要的平台和对应校验文件。版本标签、发布权限、重试和短期构建产物的区别见[发布指南](RELEASE.md)。安装包中含编译后的客户端与字节码，仍可被分析，不应在源码或安装包中存放机密。
