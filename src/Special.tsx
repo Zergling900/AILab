@@ -1,4 +1,4 @@
-import { basename, windows } from './desktop'
+import { basename } from './desktop'
 import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -111,11 +111,21 @@ function Pty() {
     const v = view.current
     if (!v) return
     v.terminal.options.theme = terminalStyle(palette)
-    if (v.terminal.options.fontSize !== shown.editorSize) {
-      v.terminal.options.fontSize = shown.editorSize
-      v.resize()
+    const update = () => {
+      const root = document.documentElement.style
+      const family =
+        root.getPropertyValue('--picked-code') || '"SF Mono", Menlo, Consolas, monospace'
+      const size = parseInt(root.getPropertyValue('--picked-code-size')) || shown.editorSize
+      if (v.terminal.options.fontSize !== size || v.terminal.options.fontFamily !== family) {
+        v.terminal.options.fontSize = size
+        v.terminal.options.fontFamily = family
+        v.resize()
+      }
     }
-  }, [palette, shown.editorSize])
+    update()
+    window.addEventListener('typography-change', update)
+    return () => window.removeEventListener('typography-change', update)
+  }, [palette, shown.editorSize, session, t.id])
   return (
     <>
       <PanelHeader
@@ -166,6 +176,7 @@ const initial = (): Camera => ({ rx: -0.32, ry: 0.55, zoom: 1 })
 function Scope({ file }: { file?: FileRow }) {
   const { t, call, fail } = useLab()
   const [catalogue, set] = useState<FileRow[]>([])
+  const [companion, connectApp] = useState<string | null>(null)
   const [selected, pick] = useState<FileRow | undefined>(file)
   const [data, put] = useState<Dataset>()
   const [loading, wait] = useState(false)
@@ -182,10 +193,11 @@ function Scope({ file }: { file?: FileRow }) {
   const paint = useRef(() => {})
   const id = (x: FileRow) => (x.sample ? 'sample:' : x.external ? 'external:' : 'room:') + x.path
   useEffect(() => {
-    void call<{ files: FileRow[] }>('scope.list')
+    void call<{ files: FileRow[]; companion?: string | null }>('scope.list')
       .then((x) => {
         const rows = file && !x.files.find((y) => id(y) === id(file)) ? [file, ...x.files] : x.files
         set(rows)
+        connectApp(x.companion || null)
         pick(
           file ||
             rows.find((r) => !r.sample) ||
@@ -273,11 +285,14 @@ function Scope({ file }: { file?: FileRow }) {
             <IconButton label="只读打开数据" onClick={() => void browse().catch(fail)}>
               <FolderOpen />
             </IconButton>
-            {selected && !windows && (
+            {selected && companion && (
               <IconButton
-                label="在 AIScope 应用打开"
+                label={'用 ' + companion + ' 打开'}
                 onClick={() =>
-                  void call('scope.load', { file: selected, native: true }).catch(fail)
+                  void call('scope.load', {
+                    file: selected,
+                    native: true,
+                  }).catch(fail)
                 }
               >
                 <ArrowUpRight />

@@ -112,7 +112,8 @@ class Release(unittest.TestCase):
 
             with (
                 patch.dict(os.environ, env),
-                patch.object(release, "current_release", side_effect=[None, draft]),
+                patch.object(release, "current_release", side_effect=[None, None, None, draft]),
+                patch.object(release.time, "sleep") as sleep,
                 patch.object(release, "private_main_commit", return_value=self.head),
                 patch.object(release, "command", side_effect=fake_gh),
                 patch.object(release, "api", return_value=published),
@@ -121,6 +122,7 @@ class Release(unittest.TestCase):
                 if match:
                     release.publish(self.head, assets)
                     self.assertEqual(calls, ["create", "upload", "download", "edit"])
+                    self.assertEqual([c.args[0] for c in sleep.call_args_list], [1, 2])
                 else:
                     with self.assertRaisesRegex(ValueError, "Upload verification"):
                         release.publish(self.head, assets)

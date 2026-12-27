@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -148,7 +149,14 @@ def publish(head, assets):
             "-",
             stdin=notes(head, assets),
         )
-        release = current_release()
+        # A newly created private draft can take several seconds to be listed.
+        # Repeat only the read. Never create a second draft or replace an asset.
+        for delay in (0, 1, 2, 4, 8, 10):
+            if delay:
+                time.sleep(delay)
+            release = current_release()
+            if release is not None:
+                break
     require(release is not None, "Cannot find release draft")
     require(
         f"<!-- ailab3-release {head} -->" in (release["body"] or ""),

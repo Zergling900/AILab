@@ -1,5 +1,12 @@
 # 验证记录
 
+## 0.7.0 本机字体与可选轨迹扩展
+
+- 在 Apple Silicon Mac，Python 执行 155 项（其中 1 项 Windows 专用，按平台跳过），前端通过 58 项，Rust 通过 6 项。另通过 Clippy、Mac 磁盘映像挂载、复制、签名、包内引擎及离线说明检查。
+- 新增本机字体选取与双语过滤、保存与取消、过期设置保护、字体集合解析、损坏副本、下载确认和校验失败回归。下载清单测试不会发出真实请求。
+- 在未安装描述文件的合成目录验证无默认入口、常规 XYZ 可读取、无效路径及多余参数被拒绝。单独用本机可选解析器对照自带示例，MD3 为 5 帧、141 个原子，CUBE 有 60 个原子。程序、样例和个人设置不参与发布。
+- Windows 和对应提交的最终产物以 [Actions](https://github.com/Zergling900/AIlab3/actions) 和 [私有发行记录](https://github.com/Zergling900/AIlab3/releases) 为准。Windows 托管运行器验证不代替用户电脑上的缩放、安全策略和客户端兼容性检查。
+
 ## 0.6.0 发行包
 
 正式安装包的校验值以 [v0.6.0 Release](https://github.com/Zergling900/AIlab3/releases/tag/v0.6.0) 及随包摘要为准，按标签和提交查看 [Actions](https://github.com/Zergling900/AIlab3/actions)。可按[验收指南](TESTING.md)复核实际交付件。下方预览版的哈希不能用于校验正式包。

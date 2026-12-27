@@ -197,7 +197,7 @@ dialog.studio[open] {
   gap: 14px;
 }
 .formula code {
-  font: var(--code-size) var(--mono);
+  font: var(--picked-code-size, var(--code-size)) var(--mono);
 }
 .formula span {
   color: var(--blue);
@@ -312,7 +312,7 @@ dialog.studio[open] {
 .json-pane textarea {
   flex: 1;
   min-height: 120px;
-  font: var(--code-size)/1.65 var(--mono);
+  font: var(--picked-code-size, var(--code-size))/1.65 var(--mono);
   white-space: pre;
   padding: 11px 15px;
   background: var(--canvas);

@@ -318,10 +318,12 @@ export default function Sidebar() {
         </div>
       </div>
       <nav className="tools">
-        <button className={panel === 'scope' ? 'active' : ''} onClick={() => tool('scope')}>
-          <Orbit />
-          AIScope
-        </button>
+        {b.trajectory && (
+          <button className={panel === 'scope' ? 'active' : ''} onClick={() => tool('scope')}>
+            <Orbit />
+            {b.trajectory}
+          </button>
+        )}
         <button className={panel === 'terminal' ? 'active' : ''} onClick={() => tool('terminal')}>
           <SquareTerminal />
           终端

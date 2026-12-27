@@ -45,6 +45,7 @@ class App:
                 usage=d.usage(),
                 quota=self.quota.snapshot(),
                 plugins=plugins.discover(d.base),
+                trajectory=scope.companion(),
                 dataDir=str(d.base),
             )
         if method == "refresh":

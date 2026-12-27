@@ -1,6 +1,6 @@
 # 运行环境与依赖清单
 
-适用于 AILab3 0.6.0。朋友拿到完整压缩包时读第一节即可。后续各节供从源码构建、审查依赖和升级版本时使用。
+适用于 AILab3 0.7.0。朋友拿到完整压缩包时读第一节即可。后续各节供从源码构建、审查依赖和升级版本时使用。
 
 ## 1. 安装包的使用条件
 
@@ -24,7 +24,8 @@
 | Gemini | [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli) · `agy` | 需要支持当前非交互参数的 agy。可设 `AILAB3_AGY`。 |
 | DeepSeek | [DeepSeek API](https://api-docs.deepseek.com/zh-cn/) | 默认停用。`DEEPSEEK_API_KEY` 在本机配置，独立付费。macOS 也可用只允许本人访问的 `~/.config/ailab/deepseek.key`。 |
 | 订阅额度保护 | CodexBar 命令行工具 | 可选。需支持 `usage --json`。未安装时建议保持默认关闭。工作台的调用次数和已报告 token 仍可查看。 |
-| 结构预览 | 内置 XYZ / 基础 MD3，可选 `aiscope_fastcore` | CUBE 需兼容的本机核心，可通过 `AISCOPE_FASTCORE` 指定。独立 AIScope 应用联动仅在 Mac 上提供。 |
+| 结构预览 | 内置 XYZ / 基础 MD3 | 通过[本机扩展描述文件](TRAJECTORY.md)选择独立程序。CUBE 预览需兼容解析器。 |
+| 字体 | fontdb、ttf-parser、sha2、reqwest、rfd | 默认离线，导入副本和可选下载见[字体说明](FONTS.md)。 |
 | 终端 | Windows 自带 cmd 或 Mac 用户 shell | Windows 使用 ConPTY，Mac 使用 PTY。人类用户操作，具有当前系统用户权限。 |
 | 主题互通 | Adatom 的 `adatom.theme.v1` 文件 | 导入本地文件即可，不要求对方安装 Adatom。 |
 

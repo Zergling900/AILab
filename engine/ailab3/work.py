@@ -180,7 +180,7 @@ def import_files(store, tid, paths):
         dest = local_name("资料/" + src.name)
         size = src.stat().st_size
         if size > 256 * 1024 * 1024:
-            raise ValueError("单文件超过 256 MB。可通过 AIScope 的“打开”只读查看，无需导入。")
+            raise ValueError("单文件超过 256 MB。请使用只读查看或外部工具打开。")
         with parent_fd(room, dest, True) as (fd, name):
             srcfd = host.read_fd(src)
             with os.fdopen(srcfd, "rb") as r:

@@ -9,6 +9,8 @@ on:
       - 'docs/MACOS.md'
       - 'docs/USER_GUIDE.md'
       - 'docs/THEMES.md'
+      - 'docs/TRAJECTORY.md'
+      - 'docs/FONTS.md'
       - 'docs/examples/**'
   pull_request:
     branches: [main]

@@ -39,7 +39,7 @@ def inline(text):
 def render(platform="windows"):
     first = {"windows": "WINDOWS.md", "macos": "MACOS.md"}[platform]
     toc, body = [], []
-    for file in [first, "USER_GUIDE.md"]:
+    for file in [first, "USER_GUIDE.md", "FONTS.md", "TRAJECTORY.md"]:
         lines = (DOCS / file).read_text(encoding="utf-8").splitlines()
         active = ""
         for line in [*lines, ""]:

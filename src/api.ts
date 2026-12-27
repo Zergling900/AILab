@@ -193,6 +193,7 @@ export interface Quota {
   data: Partial<Record<Provider, { pct: number; minutes?: number; reset?: number }[]>>
 }
 export interface Boot {
+  trajectory?: string | null
   topics: NodeInfo[]
   providers: Record<Provider, Profile>
   settings: Settings
@@ -312,7 +313,7 @@ export const titles: Record<Panel, string> = {
   members: '成员与模型',
   tasks: '待办清单',
   files: '课题文件',
-  scope: 'AIScope',
+  scope: '原子轨迹',
   terminal: '终端',
   plugins: '扩展',
   settings: '工作台设置',

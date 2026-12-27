@@ -1,3 +1,4 @@
+import { FontButton } from './FontPicker'
 import { fileManager, windows } from './desktop'
 import { useEffect, useState } from 'react'
 import { version as appVersion } from '../package.json'
@@ -413,6 +414,7 @@ export function General() {
         <div className="fill" />
         <ChevronRight size={16} />
       </button>
+      <FontButton />
       <div className="subhead">上下文</div>
       <button className="list-btn" onClick={() => modal({ type: 'memory' })}>
         个人说明
@@ -454,7 +456,8 @@ export function General() {
       </button>
       <small className="note path">{b.dataDir}</small>
       <small>
-        关闭窗口后讨论和终端继续。{windows ? '从系统托盘菜单或工作台设置退出。' : '用 ⌘Q 退出。'}
+        关闭窗口后讨论和终端继续。
+        {windows ? '从系统托盘菜单或工作台设置退出。' : '用 ⌘Q 退出。'}
         迁移前请退出并复制整个数据目录。
       </small>
       <div className="subhead">AILab3 · {appVersion}</div>

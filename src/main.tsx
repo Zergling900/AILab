@@ -1,3 +1,4 @@
+import { restoreFonts } from './typography'
 import { shortcut, windows } from './desktop'
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -364,6 +365,7 @@ class Guard extends React.Component<{ children: React.ReactNode }, { error: bool
     )
   }
 }
+restoreFonts()
 createRoot(document.getElementById('root')!).render(
   <Guard>
     <AppearanceHost>

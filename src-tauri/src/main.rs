@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod broker;
+mod typography;
 use broker::Broker;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -128,6 +129,12 @@ fn main() {
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            typography::font_catalog,
+            typography::font_settings,
+            typography::font_stage,
+            typography::font_data,
+            typography::font_apply,
+            typography::font_discard,
             rpc,
             confirm_quit,
             request_app_quit
@@ -135,6 +142,10 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             app.manage(Broker::new(&handle));
+            app.manage(typography::Fonts::new(
+                &app.path().app_local_data_dir()?,
+                false,
+            ));
             let open = MenuItem::with_id(app, "open", "打开工作台", true, None::<&str>)?;
             let new_topic = MenuItem::with_id(app, "new", "新建课题…", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出 AILab3", true, None::<&str>)?;

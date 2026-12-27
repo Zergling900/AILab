@@ -6,7 +6,7 @@
 
 - [侧栏](../src/Special.tsx) 展示数据。[本地桥接](../engine/ailab3/scope.py) 能直接读取 XYZ 和部分 MD3。未安装其他程序时仍可使用基本预览。
 - 若本机另装了可信的 `aiscope_fastcore`，可用它作为独立进程解析 MD3 和 CUBE。它是可选辅助工具，不能假定上游原版提供或授权了它。请确认其来源和路径。
-- macOS 可按用户要求用已安装的 AIScope 打开文件，并列出本机安装目录中的示例。Windows 暂无原生程序联动。
+- Mac 与 Windows 均由[本机扩展描述文件](TRAJECTORY.md)显式启用。默认不显示入口，不查找其他程序。
 - 本版安装包不附带 AIScope 应用、其修改版、GLIPS、`aiscope_fastcore` 或 AIScope 样例。仅为说明来源，随包附上[上游许可原文](licenses/AIScope.txt)。其范围不延伸到 AILab3 整体。
 
 ## 计划引入源码或分发修改版时
