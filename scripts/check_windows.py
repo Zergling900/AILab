@@ -87,7 +87,9 @@ try:
     lab.call("send", dict(params, note=True, body="测试笔记 ΔE"))
     params["path"] = "计算 01/笔记.txt"
     lab.call("file.write", dict(params, text="七点三", hash="absent"))
-    assert lab.call("plugin.preview", {"path": str(engine.parent / "示例/verification.json")})
+    for filename in ("verification.json", "studio.evidence.json", "adatom-evidence.json"):
+        plugin = lab.call("plugin.preview", {"path": str(engine.parent / "示例" / filename)})
+        assert plugin["id"] + ".json" == filename
 finally:
     lab.close()
 lab = app.App(home)

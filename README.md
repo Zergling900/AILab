@@ -1,6 +1,8 @@
 # AILab3
 
-个人科研工作台 · macOS Apple Silicon / Windows 11 x64 · 0.7.0
+在「扩展」里展开[插件开发指南](docs/PLUGINS.md)。复制[四种动作的完整示例](plugins/studio.evidence.json)，保存为 JSON，再从「安装本地扩展」先预览后确认。
+
+个人科研工作台 · macOS Apple Silicon / Windows 11 x64 · 0.7.1
 
 直接告诉助手想做什么。日常工作由一位成员答复，需要交叉检查时再邀请其他成员。课题进展从原始对话和已确认的研究记录中读取，待办清单按需使用。
 

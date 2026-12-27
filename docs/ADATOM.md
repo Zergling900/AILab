@@ -14,11 +14,13 @@
 
 4. 将值得保留的异议及决定加入「课题现状」，关联原文。需要返给写作工具时，可让成员起草课题目录内的 `review.md`，人工核对后只把选定段落、页码和引用键带回 Adatom。两应用之间没有自动回写。
 
-使用 [虚构观测值](examples/adatom.observations.v1.json) 的同一份数据生成 [CSV](examples/adatom-demo.csv) 和 [Markdown](examples/adatom-demo.md)。可以用后两者测试导入。例子中 0.0470 eV 来自读图，不能改写成“论文精确测得 47 meV”。示例的元数据和指纹均为虚构，不能作为研究资料引用。0.3 的 JSON 入口用于聊天导出，暂时不能直接识别这份观测值 JSON。
+使用 [虚构观测值](examples/adatom.observations.v1.json) 的同一份数据生成 [CSV](examples/adatom-demo.csv) 和 [Markdown](examples/adatom-demo.md)。可以用后两者测试导入。例子中 0.0470 eV 来自读图，不能改写成“论文精确测得 47 meV”。示例的元数据和指纹均为虚构，不能作为研究资料引用。当前 JSON 入口用于聊天导出，暂时不能直接识别这份观测值 JSON。
 
 ## 可选提示模板
 
 目前可在「扩展 → 安装本地扩展」选择 [Adatom 证据复核](../plugins/adatom-evidence.json)。清单只预填文字。请补全编号、选择成员、核对后再发送。
+
+Adatom 0.9.1 源码中的 `node examples/review.mjs --example review.md` 可以把同一条虚构观测值整理为待核记录。先确认来源和精度，再按上面的方式导入 Markdown。参见[插件开发指南](PLUGINS.md)。
 
 ## 下一版的接口建议
 

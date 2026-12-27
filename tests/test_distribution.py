@@ -137,7 +137,14 @@ class Distribution(unittest.TestCase):
         guide.copy_examples(self.root)
         self.assertEqual(
             {p.name for p in (self.root / "示例").iterdir()},
-            {"verification.json", "reed.adatom-theme.json", "adatom-demo.csv", "adatom-demo.md"},
+            {
+                "verification.json",
+                "studio.evidence.json",
+                "adatom-evidence.json",
+                "reed.adatom-theme.json",
+                "adatom-demo.csv",
+                "adatom-demo.md",
+            },
         )
 
     def test_mac_bundle_rejects_private_material_and_escaping_links(self):

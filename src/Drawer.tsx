@@ -1,3 +1,4 @@
+import { PluginGuide } from './PluginGuide'
 import { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
@@ -440,6 +441,7 @@ function Extensions() {
         <Palette size={16} /> 视觉主题 <div className="fill" />
         <ChevronRight size={15} />
       </button>
+      <PluginGuide />
       {b.plugins.map((x) => (
         <div className="tool-card" key={x.id}>
           <div className="line">
