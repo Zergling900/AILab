@@ -1,4 +1,4 @@
-# 开发、构建与私下分发
+# 开发、构建与分发
 
 已经收到安装包时，直接使用 [Windows](WINDOWS.md) 或 [Mac](MACOS.md) 的首次运行说明。本页的命令面向需要修改代码或自行生成应用的开发者。所有命令从仓库根目录执行。建议先在全新目录完成一次构建，确认原有开发环境没有提供未记录的依赖。
 
@@ -6,7 +6,7 @@
 
 ## 获取代码
 
-有仓库读取权限的开发者可以从 GitHub 的 Code 菜单复制仓库地址。私有仓库必须先使用自己的 GitHub 账号完成授权。维护者也可以仅向试用者提供编译后的应用。
+可直接通过 HTTPS 克隆仓库。只想使用桌面应用时，请到[发行页](https://github.com/Zergling900/AILab/releases/latest)选择安装包。
 
 ```sh
 git clone https://github.com/Zergling900/AILab.git

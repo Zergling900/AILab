@@ -1,36 +1,38 @@
 # AILab
 
-个人科研工作台 · macOS Apple Silicon / Windows 11 x64 · 0.8.1
+**AILab 是一款支持多位 AI 协作的个人科研工作台。** 每个课题都有自己的对话、文件和研究记录。你可以先记下观察，请一位助手分析，再邀请其他模型独立核对。几周后回到课题，还能从一条决定找到当时的原话和证据。
 
-直接告诉助手想做什么。日常工作由一位成员答复，需要交叉检查时再邀请其他成员。课题进展从原始对话和已确认的研究记录中读取，待办清单按需使用。
+[下载桌面应用](https://github.com/Zergling900/AILab/releases/latest) · [Mac 安装](docs/MACOS.md) · [Windows 安装](docs/WINDOWS.md) · [使用手册](docs/USER_GUIDE.md) · [从源码构建](docs/DEVELOPMENT.md)
 
-桌面应用使用系统 WebView、Rust 和内置 Python 引擎。发布包在本机运行，不用启动浏览器、网页服务器或数据库服务。模型仍通过各自的客户端或 API 联网。
+## 第一次使用
 
-改名后首次使用请读[已有工作区与旧仓库说明](docs/UPGRADE.md)。从 0.8 起，桌面工作台统一称为 AILab，沿用 AILab3 的数据和版本历史。
+1. **建一个课题。** 打开 AILab，点左上角「新建课题」，取名为「两组测量能否比较」。
+2. **记下观察。** 在输入框左下角选「仅记笔记」，输入「A 为 7.30 eV，B 为 8.10 eV。各测了一次，误差未知。」按回车保存。这组数字是虚构示例。前两步无需 AI 账号。
+3. **可选，请 AI 核对。** 在「成员与模型」里选好已登录的客户端。把鼠标移到笔记上，点「引用到对话」，将收件人从「仅记笔记」切换到成员，再发送下面的问题。
 
-## 从这里开始
+   > 请算出 B 与 A 的差值。仅凭这两次测量，能否判断差异有统计显著性？还缺什么信息？
 
-在「扩展」里展开[插件开发指南](docs/PLUGINS.md)。复制[四种动作的完整示例](plugins/studio.evidence.json)，保存为 JSON，再从「安装本地扩展」先预览后确认。
+差值应为 **0.80 eV**。仅凭这两个读数无法判断统计显著性。点消息编号，选「加入研究记录」，把算出的差值和仍待解决的问题分开记下。下次从「课题进展」继续。
 
-| 我想做什么 | 阅读 |
-| --- | --- |
-| 在 Mac 安装 | [打开 DMG、拖入应用、升级与备份](docs/MACOS.md) |
-| 在 Windows 安装 | [安装版与免安装版、首次启动、自己的 AI 账号、故障排查](docs/WINDOWS.md) |
-| 从零用到多位助手协作 | [使用手册](docs/USER_GUIDE.md) |
-| 配好开发环境，自己构建 | [环境和依赖](docs/DEPENDENCIES.md) · [开发与打包](docs/DEVELOPMENT.md) |
-| 验收安装包或参与改进 | [测试与验收](docs/TESTING.md) · [贡献说明](CONTRIBUTING.md) · [隐私与问题报告](SECURITY.md) |
+课题保存在本机。主动引用的笔记可能随提问发给模型服务。可用自己的 Codex、Claude Code、Antigravity 客户端或 DeepSeek API。发送前请核对[分享范围](SECURITY.md)和[模型与费用](#模型与费用)。
 
-有仓库读取权限的用户可从 [GitHub Releases](https://github.com/Zergling900/AILab/releases/latest) 选择安装包。收到维护者单独发来的安装包也可直接安装。GitHub 自动提供的 Source code 压缩包需要自行编译。
+**与 [Adatom](https://github.com/Zergling900/Adatom) 配合**时，可以从文献中选出几条证据，导出 Markdown，在 AILab 点「导入课题」预览。也可以先用[示例证据表](docs/examples/adatom-demo.md)练习。两款程序可单独使用。
+
+## 下载与安装
+
+当前版本 **0.8.1**。在[最新发行版](https://github.com/Zergling900/AILab/releases/latest)的 **Assets** 中选择下表对应的文件。安装包已包含运行引擎，无需自建服务器。GitHub 的 *Source code* 压缩包供自行编译。
 
 | 电脑 | 选择的文件 | 使用方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac | `*-macos-arm64.dmg` | 打开后把 AILab 拖入「应用程序」 |
+| Apple 芯片 Mac，macOS 13 及以上 | `*-macos-arm64.dmg` | 打开后把 AILab 拖入「应用程序」 |
 | Windows 11 x64 | `*-windows-x64-setup.exe` | 安装到当前用户目录，在开始菜单打开 |
 | Windows 免安装 | `*-windows-x64.zip` | 全部解压后双击 AILab.exe |
 
-每个文件附同名 .sha256。升级前完整退出并备份数据。Mac 使用临时签名，未做 Developer ID 签名和公证。Windows 未签名，需要微软 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。请核对可信来源和校验值，保留系统安全设置。应用不附带模型登录、研究库或 [AIScope 程序](docs/AISCOPE.md)。
+每个安装包附同名 `.sha256` 校验文件。升级前完整退出并备份数据。Mac 使用临时签名，未做 Developer ID 签名和公证。Windows 未签名，需要微软 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。请核对可信来源和校验值，保留系统安全设置。应用不附带模型登录、研究库或 [AIScope 程序](docs/AISCOPE.md)。
 
-## 已有应用时
+从 AILab3 升级时沿用原数据目录，详见[升级与旧仓库说明](docs/UPGRADE.md)。
+
+## 邀请多位助手协作
 
 双击 `AILab.exe` 或 `AILab.app`，进入「研究手记」。第一次打开不会自动调用模型。即使没有安装任何客户端，也可以写本机笔记、管理文件和课题。
 
@@ -129,6 +131,12 @@ AILab 与 Adatom 共用 `adatom.theme.v1`。任选一套[内置主题](themes/bu
 
 **扩展** 入口允许安装本地 JSON 清单。可以先选仓库中的 [交叉核验示例](plugins/verification.json)。支持预填对话、准备本机笔记、新增待办和展示静态内容。见[架构与扩展约定](docs/ARCHITECTURE.md)。
 
+## 扩展与开发
+
+在「扩展」里展开[插件开发指南](docs/PLUGINS.md)。复制[四种动作的完整示例](plugins/studio.evidence.json)，保存为 JSON，再从「安装本地扩展」先预览后确认。
+
+[依赖清单](docs/DEPENDENCIES.md) · [测试与验收](docs/TESTING.md) · [贡献说明](CONTRIBUTING.md) · [隐私与问题报告](SECURITY.md)
+
 ## 从源码构建
 
 面向开发者，普通使用者直接拿到完整应用即可。需安装 Git、Node.js 24、pnpm 11.25.0、Rust 与 CPython 3.13。Windows 准备 Visual Studio 的 C++ 桌面工具和 Windows SDK，macOS 准备 Xcode 命令行工具。[完整安装与构建步骤](docs/DEVELOPMENT.md)含两套命令、测试入口和产物位置。
@@ -136,6 +144,6 @@ AILab 与 Adatom 共用 `adatom.theme.v1`。任选一套[内置主题](themes/bu
 - 安装前端依赖用 `pnpm install --frozen-lockfile`。按平台安装锁定的 Python 依赖后，用 `pnpm test` 运行引擎和界面测试。
 - `pnpm tauri dev` 默认使用单独的 `.local/dev-data`。Windows 开发环境请在项目下创建 `.local/venv`。
 - Windows 构建并检查 ZIP 用 `python scripts/verify.py --package --gui`。macOS 使用 `python3 scripts/verify.py --package`。请使用相应虚拟环境的解释器。直接运行 `tauri build` 不会完成引擎装配。
-- 加 `--installer` 生成平台安装包，Windows 另需 Inno Setup 6。自动化检查使用合成资料，不需要模型账号。[版本发布指南](docs/RELEASE.md)说明如何用版本标签创建私有 Release。
+- 加 `--installer` 生成平台安装包，Windows 另需 Inno Setup 6。自动化检查使用合成资料，不需要模型账号。[版本发布指南](docs/RELEASE.md)说明安装包的校验方式和自动发布限制。
 
 [设计与数据流](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [版本记录](CHANGELOG.md) · [后续计划](docs/PLAN.md)
