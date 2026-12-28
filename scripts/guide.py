@@ -112,7 +112,7 @@ def render(platform="windows"):
 HEADER = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
-<title>AILab3 · 从第一条笔记开始</title>
+<title>AILab · 从第一条笔记开始</title>
 <style>
 :root{color-scheme:light dark;--paper:#fcfbf6;--ink:#1c302d;--base:#eaf1ec;--link:#096659}
 @media(prefers-color-scheme:dark){:root{--paper:#152823;--ink:#ebf2e9;--base:#203b32;--link:#83dec8}}
@@ -130,6 +130,6 @@ table{border-collapse:collapse;width:100%;text-align:left}th{background:var(--ba
 th,td{padding:8px;border-bottom:1px solid var(--base)}h1,h2{scroll-margin-top:22px}
 @media(max-width:800px),print{body{display:block}nav{position:static;max-height:none}main{padding:18px}}
 @media print{nav,.top{display:none}h1,h2,h3{break-after:avoid}li{break-inside:avoid}}
-</style><body id="start"><nav aria-label="目录"><strong>AILab3　·　离线指南</strong><br>用 Ctrl+F 搜索手册
+</style><body id="start"><nav aria-label="目录"><strong>AILab　·　离线指南</strong><br>用 Ctrl+F 搜索手册
 """
 FOOTER = '<p class="top"><a href="#start">回到目录</a></p></main></body></html>\n'

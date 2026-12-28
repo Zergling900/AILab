@@ -74,7 +74,7 @@ jobs:
       - name: Install and uninstall in an isolated Windows user directory
         if: runner.os == 'Windows'
         run: |
-          $zip = Get-Item out/windows/AILab3-*-windows-x64.zip
+          $zip = Get-Item out/windows/AILab-*-windows-x64.zip
           python scripts/installer_windows.py $zip.FullName --test-ci
       - name: macOS engine packaging tools
         if: runner.os == 'macOS'
@@ -87,12 +87,12 @@ jobs:
         if: runner.os == 'Windows' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: AILab3-windows-x64
+          name: AILab-windows-x64
           path: |
-            out/windows/AILab3-*-windows-x64.zip
-            out/windows/AILab3-*-windows-x64.sha256
-            out/windows/AILab3-*-windows-x64-setup.exe
-            out/windows/AILab3-*-windows-x64-setup.sha256
+            out/windows/AILab-*-windows-x64.zip
+            out/windows/AILab-*-windows-x64.sha256
+            out/windows/AILab-*-windows-x64-setup.exe
+            out/windows/AILab-*-windows-x64-setup.sha256
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -100,10 +100,10 @@ jobs:
         if: runner.os == 'macOS' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: AILab3-macos-arm64
+          name: AILab-macos-arm64
           path: |
-            out/macos/AILab3-*-macos-arm64.dmg
-            out/macos/AILab3-*-macos-arm64.sha256
+            out/macos/AILab-*-macos-arm64.dmg
+            out/macos/AILab-*-macos-arm64.sha256
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

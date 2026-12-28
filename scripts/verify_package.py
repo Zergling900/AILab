@@ -23,18 +23,18 @@ def verify(path):
         names = z.namelist()
         require(all(i.orig_filename == i.filename for i in z.infolist()), "Normalized ZIP name")
         require(len(names) == len({x.casefold() for x in names}), "Duplicate ZIP entry")
-        manifest = json.loads(z.read("AILab3/manifest.json"))
+        manifest = json.loads(z.read("AILab/manifest.json"))
         require(
             (manifest["version"], manifest["platform"]) == (VERSION, "windows-x64"),
             "Inconsistent package version",
         )
         hashes = manifest["files"]
         require(
-            set(names) == {"AILab3/manifest.json", *["AILab3/" + k for k in hashes]},
+            set(names) == {"AILab/manifest.json", *["AILab/" + k for k in hashes]},
             "Package inventory mismatch",
         )
         required = {
-            "AILab3.exe",
+            "AILab.exe",
             "请先阅读.txt",
             "使用手册.txt",
             "开始使用.html",
@@ -56,17 +56,17 @@ def verify(path):
         }
         require(required <= hashes.keys(), f"Missing files: {required - hashes.keys()}")
         require(
-            z.read("AILab3/engine/python313._pth").splitlines() == [b"python313.zip", b"."],
+            z.read("AILab/engine/python313._pth").splitlines() == [b"python313.zip", b"."],
             "Unisolated runtime",
         )
-        imports = dll_imports(z.read("AILab3/AILab3.exe"))
+        imports = dll_imports(z.read("AILab/AILab.exe"))
         require("kernel32.dll" in imports, "Unexpected Windows executable")
         if "webview2loader.dll" in imports or "WebView2Loader.dll" in hashes:
             require(hashes.get("WebView2Loader.dll") == LOADER_HASH, "Missing WebView2 loader")
         roots = {
             "engine",
             "示例",
-            "AILab3.exe",
+            "AILab.exe",
             "WebView2Loader.dll",
             "请先阅读.txt",
             "使用手册.txt",
@@ -118,7 +118,7 @@ def verify(path):
                 ),
                 f"Unexpected data file: {entry}",
             )
-            info = z.getinfo("AILab3/" + entry)
+            info = z.getinfo("AILab/" + entry)
             require(not stat.S_ISLNK(info.external_attr >> 16), "Symbolic link in package")
             contents = z.read(info)
             require(hashlib.sha256(contents).hexdigest() == expected, f"Changed file: {entry}")
@@ -129,7 +129,7 @@ def verify(path):
                     p.suffix == ".pyc" and contents[:4] == importlib.util.MAGIC_NUMBER,
                     f"Wrong CPython ABI: {entry}",
                 )
-            if p.name == "AILab3.exe" or p.suffix in (".pyc", ".txt"):
+            if p.name == "AILab.exe" or p.suffix in (".pyc", ".txt"):
                 home = str(Path.home())
                 if len(home) > 4:
                     for codec in ("utf-8", "utf-16le"):

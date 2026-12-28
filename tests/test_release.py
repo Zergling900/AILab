@@ -81,7 +81,7 @@ class Release(unittest.TestCase):
             "draft": True,
             "tag_name": release.TAG,
             "id": 1,
-            "body": f"<!-- ailab3-release {self.head} -->",
+            "body": f"<!-- ailab-release {self.head} -->",
             "assets": [],
         }
         published = {

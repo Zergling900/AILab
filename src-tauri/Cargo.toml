@@ -1,8 +1,8 @@
 [package]
-name = "ailab3"
-version = "0.7.1"
+name = "ailab"
+version = "0.8.0"
 edition = "2021"
-description = "AILab3 personal research workstation"
+description = "AILab personal research workstation"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

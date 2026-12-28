@@ -18,8 +18,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "ailab3"
-version = "0.7.1"
+name = "ailab"
+version = "0.8.0"
 dependencies = [
  "fontdb",
  "reqwest",

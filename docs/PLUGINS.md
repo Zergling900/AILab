@@ -1,8 +1,8 @@
-# AILab3 插件开发指南
+# AILab 插件开发指南
 
 侧栏打开「扩展 → 插件开发指南」。第一节能做出一个真正可安装的工作流插件，读完和试用都不需要账号。只想换颜色，请直接看主题一节。要接收 Adatom 的导出文件，请看证据复核一节。
 
-本页对应 AILab3 0.7.1 的 API 1。应用只读取有明确格式的清单。插件能展示文字、预填草稿或添加待办。插件本身没有模型调用、文件读取、命令、网络、定时运行或修改研究结论的权限。独立的查看器有自己的权限，接入方法见下文。
+本页对应 AILab 0.8.0 的 API 1。应用只读取有明确格式的清单。插件能展示文字、预填草稿或添加待办。插件本身没有模型调用、文件读取、命令、网络、定时运行或修改研究结论的权限。独立的查看器有自己的权限，接入方法见下文。
 
 ## 从第一份清单开始
 
@@ -61,7 +61,7 @@
 ## 用 Adatom 的证据做一次复核
 
 1. 在 Adatom 选少量记录，导出证据表 Markdown 或观测值 CSV。只想练习可直接拿发行包「示例」里的 `adatom-demo.md` 和 `adatom-demo.csv`。样本中的论文和数字全部虚构。
-2. 在 AILab3 按 ⌘O 或 Ctrl+O 打开「导入课题」。先核对预览，再导入文件，记下记录编号。已有课题只需引用一段时，也可以粘贴并选「仅记笔记」。导入不会请求模型。
+2. 在 AILab 按 ⌘O 或 Ctrl+O 打开「导入课题」。先核对预览，再导入文件，记下记录编号。已有课题只需引用一段时，也可以粘贴并选「仅记笔记」。导入不会请求模型。
 3. 从「安装本地扩展」选择 `adatom-evidence.json`，再点「核对观测值」。将草稿中的示意编号换成实际的 `#编号`。检查可发给模型的范围，再决定是否发送。两端没有自动回写。
 4. 用练习样本自查。`0.0470 eV` 来自第 7 页 `Fig. 2` 的读图估计，须保留末尾零和不确定度，不能写成作者精确测量。核验结论时同时比对版本、条件和引用键，缺证据就保留待核。
 5. 需要批处理时，在 Adatom 源码目录用 Node.js 24 运行下方命令，再将新生成的 `review.md` 按步骤 2 导入。把 `--example` 换成主动导出的 JSON 文件路径可处理自己的资料。已有同名输出时请另取文件名。`adatom.observations.v1` 用于外部工具，不能直接用作工作流插件或聊天存档。
@@ -84,7 +84,7 @@ node examples/review.mjs --example review.md
 
 在「扩展 → 视觉主题」选择或导入 `adatom.theme.v1`，可先试 `reed.adatom-theme.json`。另一端从文献库设置导入同一文件。两边单独预览、确认与撤回。兼容的是主题色、圆角和阅读字体类别，个人安装的字体文件和字号需各自设置。
 
-开发主题先读 `docs/THEMES.md`。保留原版，给副本换一个独立 ID，用七个色值完成十组对比度检查，再看两个应用中输入框、焦点、选区、次要文字和图表。主题不能携带脚本。下方命令从 AILab3 源码根目录执行。
+开发主题先读 `docs/THEMES.md`。保留原版，给副本换一个独立 ID，用七个色值完成十组对比度检查，再看两个应用中输入框、焦点、选区、次要文字和图表。主题不能携带脚本。下方命令从 AILab 源码根目录执行。
 
 ```sh
 python3 scripts/check_theme.py themes/examples/reed.adatom-theme.json
@@ -92,7 +92,7 @@ python3 scripts/check_theme.py themes/examples/reed.adatom-theme.json
 
 ## 接入轨迹查看器
 
-AILab3 和 Chalk 共享本机的 `trajectory.json`。只在你确实装有可信的独立查看器时创建。下面的 Viewer 是占位名，保存与你的系统相符的一份，将路径改成实际安装位置。没有此文件时入口默认隐藏。
+AILab 和 Chalk 共享本机的 `trajectory.json`。只在你确实装有可信的独立查看器时创建。下面的 Viewer 是占位名，保存与你的系统相符的一份，将路径改成实际安装位置。没有此文件时入口默认隐藏。
 
 Mac 保存到 `~/Library/Application Support/ResearchTools/trajectory.json`，只允许自己修改，例如可给描述文件设置权限 `600`。
 
@@ -136,7 +136,7 @@ python3 -B -m unittest discover -s tests -p "test_plugin*.py"
 ## 请 AI 代写插件时
 
 ```text
-请为 AILab3 API 1 写一份单文件 JSON 清单，参考 plugins/studio.evidence.json。
+请为 AILab API 1 写一份单文件 JSON 清单，参考 plugins/studio.evidence.json。
 我需要一个只检查图号和单位的复核模板，只用 panel 和 prompt。
 不自动发送、不创建待办、不访问外部文件。提示中的记录号由我手填。
 给出完整清单、每个动作的影响和撤回方法。有源码时请在临时目录运行 scripts/check_plugin.py 验证。

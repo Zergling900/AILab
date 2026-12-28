@@ -120,7 +120,7 @@ class Store:
         )
         self.c.row_factory = sqlite3.Row
         if self.c.execute("PRAGMA user_version").fetchone()[0] > 1:
-            raise ValueError("数据来自更新的 AILab3，请升级后再打开。")
+            raise ValueError("数据来自更新的 AILab，请升级后再打开。")
         self.c.executescript(SCHEMA)
         from . import knowledge, memory
 

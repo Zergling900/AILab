@@ -23,6 +23,8 @@ def data_home():
         base = Path.home() / "Library/Application Support"
     else:
         base = Path.home() / ".local/share"
+    # This on-disk name predates the 0.8 rename. The original CLI also owns
+    # a separate "AILab" directory. Never mix the two or silently open a blank lab.
     return (base / "AILab3").resolve()
 
 

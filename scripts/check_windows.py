@@ -122,7 +122,7 @@ def gui_startup(folder, temp):
     env["RUST_BACKTRACE"] = "1"
     with log.open("wb") as output:
         proc = subprocess.Popen(
-            [str(folder / "AILab3.exe")], cwd=folder, env=env, stdin=subprocess.DEVNULL,
+            [str(folder / "AILab.exe")], cwd=folder, env=env, stdin=subprocess.DEVNULL,
             stdout=output, stderr=subprocess.STDOUT,
         )
 
@@ -189,7 +189,7 @@ def check(archive, gui=False):
         temp = Path(tmp).resolve()
         with ZipFile(archive) as z:
             z.extractall(temp)
-        folder = temp / "AILab3"
+        folder = temp / "AILab"
         if os.name != "nt":
             portable(folder, temp)
             return

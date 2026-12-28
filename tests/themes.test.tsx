@@ -403,7 +403,7 @@ describe('theme adapter', () => {
     press('检查并预览')
     await screen.findByText('第 1 行格式有误')
     press('制作指南')
-    await screen.findByText('制作 AILab3 与 Adatom 共用的主题')
+    await screen.findByText('制作 AILab 与 Adatom 共用的主题')
     press('返回编辑')
     const input = screen.getByLabelText('主题 JSON', { selector: 'textarea' }) as HTMLTextAreaElement
     expect(input.value).toBe('broken')

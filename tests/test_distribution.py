@@ -31,13 +31,36 @@ class Distribution(unittest.TestCase):
         self.assertEqual(pack.VERSION, __version__)
         cargo = tomllib.loads((ROOT / "src-tauri/Cargo.toml").read_text("utf-8"))
         lock = tomllib.loads((ROOT / "src-tauri/Cargo.lock").read_text("utf-8"))
-        versions = [p["version"] for p in lock["package"] if p["name"] == "ailab3"]
+        versions = [p["version"] for p in lock["package"] if p["name"] == "ailab"]
         self.assertEqual(versions, [__version__])
         self.assertEqual(cargo["package"]["version"], __version__)
         config = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text("utf-8"))
         self.assertEqual(config["version"], __version__)
         self.assertIn("icons/icon.ico", config["bundle"]["icon"])
         self.assertTrue((ROOT / "src-tauri/icons/icon.ico").read_bytes().startswith(b"\0\0\1\0"))
+
+    def test_name_and_upgrade_identity_across_packaging(self):
+        config = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text("utf-8"))
+        package = json.loads((ROOT / "package.json").read_text("utf-8"))
+        self.assertEqual(package["name"], "ailab")
+        self.assertEqual(config["productName"], "AILab")
+        self.assertEqual(config["app"]["windows"][0]["title"], "AILab")
+        self.assertEqual(config["identifier"], "io.github.zergling900.ailab3")
+        self.assertEqual(package_macos.PRODUCT.name, "AILab.app")
+        self.assertEqual(pack.STEM, f"AILab-{__version__}-windows-x64")
+        self.assertEqual(package_macos.STEM, f"AILab-{__version__}-macos-arm64")
+        installer = (ROOT / "scripts/installer.iss").read_text("utf-8").splitlines()
+        self.assertIn("AppId=" + config["identifier"], installer)
+        self.assertIn("AppName=AILab", installer)
+        self.assertIn("UsePreviousAppDir=yes", installer)
+        self.assertIn(r"UninstallDisplayIcon={app}\AILab.exe", installer)
+        self.assertIn("<title>AILab</title>", (ROOT / "index.html").read_text("utf-8"))
+        ci = (ROOT / ".github/workflows/ci.yml").read_text("utf-8")
+        release = (ROOT / ".github/workflows/release.yml").read_text("utf-8")
+        self.assertIn("pattern: AILab-*", release)
+        for target in ("macos-arm64", "windows-x64"):
+            self.assertIn(f"name: AILab-{target}", ci)
+        self.assertNotIn("AILab3-", ci + release)
 
     def test_pinned_downloads_and_offline_cache(self):
         deps = list(pack.dependencies())
@@ -79,10 +102,10 @@ class Distribution(unittest.TestCase):
         source = self.root / "bad.zip"
         with ZipFile(source, "w") as z:
             z.writestr(
-                "AILab3/manifest.json",
+                "AILab/manifest.json",
                 json.dumps({"version": pack.VERSION, "platform": "windows-x64", "files": {}}),
             )
-            z.writestr("AILab3/projects/person.txt", "fixture only")
+            z.writestr("AILab/projects/person.txt", "fixture only")
         with self.assertRaisesRegex(ValueError, "inventory"):
             verify(source)
 
@@ -122,7 +145,7 @@ class Distribution(unittest.TestCase):
         self.assertGreater(len(links), 12)
         self.assertEqual(len(links), len(set(links)))
         self.assertEqual(set(links), set(re.findall(r'id="(part\d+)"', html)))
-        for label in ["AILab3.exe", "Ctrl+N", "仅记笔记", "desk.sqlite3", "WebView2"]:
+        for label in ["AILab.exe", "Ctrl+N", "仅记笔记", "desk.sqlite3", "WebView2"]:
             self.assertIn(label, html)
         self.assertNotRegex(html, "<script|<iframe|<img|<link |<form|javascript:")
         self.assertNotIn("<script", guide.inline("<script>untrusted</script>"))

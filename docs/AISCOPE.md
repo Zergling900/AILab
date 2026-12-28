@@ -1,13 +1,13 @@
 # AIScope 联动及署名
 
-[**AIScope（Atom Interactive Scope）**](https://github.com/atsushi-m-ito/AIScope) 由 Atsushi M. Ito 开发。感谢原作者提供粒子模拟与电子结构数据的可视化工具。AILab3 的侧栏由 AILab3 独立维护，不代表原作者或所属机构的官方版本、合作或背书。
+[**AIScope（Atom Interactive Scope）**](https://github.com/atsushi-m-ito/AIScope) 由 Atsushi M. Ito 开发。感谢原作者提供粒子模拟与电子结构数据的可视化工具。AILab 的侧栏由 AILab 独立维护，不代表原作者或所属机构的官方版本、合作或背书。
 
 ## 本版怎样使用
 
 - [侧栏](../src/Special.tsx) 展示数据。[本地桥接](../engine/ailab3/scope.py) 能直接读取 XYZ 和部分 MD3。未安装其他程序时仍可使用基本预览。
 - 若本机另装了可信的 `aiscope_fastcore`，可用它作为独立进程解析 MD3 和 CUBE。它是可选辅助工具，不能假定上游原版提供或授权了它。请确认其来源和路径。
 - Mac 与 Windows 均由[本机扩展描述文件](TRAJECTORY.md)显式启用。默认不显示入口，不查找其他程序。
-- 本版安装包不附带 AIScope 应用、其修改版、GLIPS、`aiscope_fastcore` 或 AIScope 样例。仅为说明来源，随包附上[上游许可原文](licenses/AIScope.txt)。其范围不延伸到 AILab3 整体。
+- 本版安装包不附带 AIScope 应用、其修改版、GLIPS、`aiscope_fastcore` 或 AIScope 样例。仅为说明来源，随包附上[上游许可原文](licenses/AIScope.txt)。其范围不延伸到 AILab 整体。
 
 ## 计划引入源码或分发修改版时
 

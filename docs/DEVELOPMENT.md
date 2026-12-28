@@ -2,17 +2,19 @@
 
 已经收到安装包时，直接使用 [Windows](WINDOWS.md) 或 [Mac](MACOS.md) 的首次运行说明。本页的命令面向需要修改代码或自行生成应用的开发者。所有命令从仓库根目录执行。建议先在全新目录完成一次构建，确认原有开发环境没有提供未记录的依赖。
 
+旧克隆请先核对[仓库归属与升级说明](UPGRADE.md)，不要把初代分支合到桌面工作台。
+
 ## 获取代码
 
 有仓库读取权限的开发者可以从 GitHub 的 Code 菜单复制仓库地址。私有仓库必须先使用自己的 GitHub 账号完成授权。维护者也可以仅向试用者提供编译后的应用。
 
 ```sh
-git clone https://github.com/Zergling900/AIlab3.git
-cd AIlab3
+git clone https://github.com/Zergling900/AILab.git
+cd AILab
 git status -sb
 ```
 
-默认分支 main 提供 Mac 和 Windows 两种构建。要复现某次发布，可在全新克隆中用 `git switch --detach v0.7.1` 检出对应标签。用源码 ZIP 的开发者请解压到一个新的本机目录。仅使用已编译应用的朋友无需取得仓库权限。
+默认分支 main 提供 Mac 和 Windows 两种构建。要复现某次发布，可在全新克隆中用 `git switch --detach v0.8.0` 检出对应标签。用源码 ZIP 的开发者请解压到一个新的本机目录。仅使用已编译应用的朋友无需取得仓库权限。
 
 ### 目录速查
 
@@ -77,7 +79,7 @@ $py = ".\.local\venv\Scripts\python.exe"
 Get-ChildItem .\out\windows
 ```
 
-默认生成 `out/windows/AILab3-0.7.1-windows-x64.zip` 和同名 `.sha256`。再次构建选择新的目录，例如在命令末尾追加 `--out out/windows-next`。脚本拒绝覆盖已有包。无交互窗口的主机可省略 `--gui`，交付前需另行完成窗口验证。
+默认生成 `out/windows/AILab-0.8.0-windows-x64.zip` 和同名 `.sha256`。再次构建选择新的目录，例如在命令末尾追加 `--out out/windows-next`。脚本拒绝覆盖已有包。无交互窗口的主机可省略 `--gui`，交付前需另行完成窗口验证。
 
 打包器编译 Tauri Release，拷贝经过核对的 Python 嵌入包和轮子，将引擎清单中的模块编译为字节码，加入示例、指南、第三方声明与逐文件清单。MSVC 默认静态链接 WebView2 加载器，完整 WebView2 Runtime 仍由系统提供。打包没有安装服务或注册表步骤。
 
@@ -86,7 +88,7 @@ Get-ChildItem .\out\windows
 安装 [Inno Setup 6](https://jrsoftware.org/isdl.php)（至少 6.3），使用 `--package --gui --installer`。如果上一步已经生成 ZIP，可直接运行下面的命令复用它。
 
 ```powershell
-& $py -X utf8 scripts\installer_windows.py out\windows\AILab3-0.7.1-windows-x64.zip
+& $py -X utf8 scripts\installer_windows.py out\windows\AILab-0.8.0-windows-x64.zip
 ```
 
 脚本检查 ZIP 摘要、版本和内容后，使用 [安装模板](../scripts/installer.iss) 生成同目录的 `*-windows-x64-setup.exe` 和 `*-windows-x64-setup.sha256`。本地构建只生成文件。仅隔离的 GitHub 托管 Windows 测试机会自动试装和卸载。
@@ -118,11 +120,11 @@ source .local/venv/bin/activate
 python3 scripts/verify.py --package
 ```
 
-产物为 `src-tauri/target/release/bundle/macos/AILab3.app`。流程会用 PyInstaller 生成含 Python 的引擎、用 Swift 编译 PDF 和分享页读取工具、构建桌面端、组装资源、执行本机临时签名及验证，再从应用内运行引擎验收。此构建没有 Developer ID 签名或公证。
+产物为 `src-tauri/target/release/bundle/macos/AILab.app`。流程会用 PyInstaller 生成含 Python 的引擎、用 Swift 编译 PDF 和分享页读取工具、构建桌面端、组装资源、执行本机临时签名及验证，再从应用内运行引擎验收。此构建没有 Developer ID 签名或公证。
 
 `scripts/build-macos.sh` 和 `scripts/pack-engine.sh` 兼容开发机已有的 `.local/env`。该文件若存在，会被当作本地 shell 配置载入。新克隆无需创建它；只使用本人信任的文件。Tauri 需要本机文件事件服务。若出现 FSEventStreamStart 失败，在正常桌面开发终端重新执行，并检查目录可访问性。
 
-如需发给另一位 Mac 用户，运行 `python3 scripts/verify.py --package --installer`。另外生成 `out/macos/AILab3-0.7.1-macos-arm64.dmg` 和同名 `.sha256`。命令会只读挂载新映像，复制应用、推出映像，再检查复制后的签名与引擎。已有输出时请用 `--out out/macos-next` 等新目录。打包依赖构建环境里 CPython 和 PyInstaller 自带的许可文本。
+如需发给另一位 Mac 用户，运行 `python3 scripts/verify.py --package --installer`。另外生成 `out/macos/AILab-0.8.0-macos-arm64.dmg` 和同名 `.sha256`。命令会只读挂载新映像，复制应用、推出映像，再检查复制后的签名与引擎。已有输出时请用 `--out out/macos-next` 等新目录。打包依赖构建环境里 CPython 和 PyInstaller 自带的许可文本。
 
 ## 环境与缓存
 
@@ -132,4 +134,4 @@ python3 scripts/verify.py --package
 
 ## 通过 GitHub 获取安装包
 
-正式交付请使用 [GitHub Releases](https://github.com/Zergling900/AIlab3/releases)，选择需要的平台和对应校验文件。版本标签、发布权限、重试和短期构建产物的区别见[发布指南](RELEASE.md)。安装包中含编译后的客户端与字节码，仍可被分析，不应在源码或安装包中存放机密。
+正式交付请使用 [GitHub Releases](https://github.com/Zergling900/AILab/releases)，选择需要的平台和对应校验文件。版本标签、发布权限、重试和短期构建产物的区别见[发布指南](RELEASE.md)。安装包中含编译后的客户端与字节码，仍可被分析，不应在源码或安装包中存放机密。

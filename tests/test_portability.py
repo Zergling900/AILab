@@ -33,6 +33,48 @@ class Portable(unittest.TestCase):
             os.environ["AILAB3_HOME"] = str(self.path / "试验")
             self.assertEqual(host.data_home(), self.path / "试验")
 
+    def test_display_rename_keeps_the_existing_mac_workspace(self):
+        support = self.path / "Library/Application Support"
+        legacy, desktop = support / "AILab", support / "AILab3"
+        legacy.mkdir(parents=True)
+        (legacy / "settings.json").write_bytes(b"unrelated legacy settings")
+        with (
+            patch.object(host, "WINDOWS", False),
+            patch.object(host.sys, "platform", "darwin"),
+            patch.object(host.Path, "home", return_value=self.path),
+            patch.dict(os.environ, {"AILAB_HOME": str(legacy)}, clear=True),
+        ):
+            self.assertEqual(host.data_home(), desktop)
+            app = App(desktop)
+            try:
+                expected = app.db.new("旧版项目")
+            finally:
+                app.close()
+            app = App(host.data_home())
+            try:
+                self.assertIn(expected, [t["id"] for t in app.db.tree()])
+                self.assertFalse((legacy / "desk.sqlite3").exists())
+                self.assertEqual((legacy / "settings.json").read_bytes(), b"unrelated legacy settings")
+            finally:
+                app.close()
+
+    def test_agy_finds_new_checkout_then_previous_location(self):
+        old = self.path / "Desktop/AILab3/.local/antigravity/agy"
+        new = self.path / "Desktop/AILab/.local/antigravity/agy"
+        paths = {old}
+        # Mock discovery only. Never execute a binary or resolve a real user's tools.
+        with (
+            patch.object(host, "WINDOWS", False),
+            patch.object(providers, "HOME", self.path),
+            patch.object(providers.shutil, "which", return_value=None),
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(Path, "is_file", lambda p: p in paths),
+            patch.object(providers.os, "access", return_value=True),
+        ):
+            self.assertEqual(providers.executable("gemini"), str(old))
+            paths.add(new)
+            self.assertEqual(providers.executable("gemini"), str(new))
+
     def test_unicode_file_and_restart(self):
         topic_path = "结果/第一批/分析 1.txt"
         app = App(self.path)

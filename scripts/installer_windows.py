@@ -71,6 +71,66 @@ def build(archive):
     print(target, value)
 
 
+def test_upgrade(setup, base, flags):
+    """Install a minimal 0.7-shaped fixture, then use the real current installer.
+
+    The hosted-runner guard in test_installer must run first. No network access
+    or previous release binaries are needed.
+    """
+    stage = base / "fixture"
+    folder = base / "旧版 工作台"
+    stage.mkdir()
+    programs = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs"
+    previous = programs / "AILab3"
+    current = programs / "AILab"
+    require(not previous.exists() and not current.exists(), "Unexpected Start menu state")
+    binary = stage / "AILab3.exe"
+    binary.write_bytes(b"synthetic previous program, never executed")
+    (stage / "manifest.json").write_text(
+        json.dumps({"files": {"AILab3.exe": digest(binary)}}), encoding="utf-8"
+    )
+    (stage / "fixture.iss").write_text(
+        r"""[Setup]
+AppId=io.github.zergling900.ailab3
+AppVersion=0.7.1
+AppName=AILab3
+DefaultDirName={localappdata}\Programs\AILab3
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=.
+OutputBaseFilename=old-setup
+[Files]
+Source: "AILab3.exe"; DestDir: "{app}"
+Source: "manifest.json"; DestDir: "{app}"
+[Icons]
+Name: "{userprograms}\AILab3\AILab3"; Filename: "{app}\AILab3.exe"
+Name: "{userprograms}\AILab3\AILab3 Guide"; Filename: "{app}\manifest.json"
+""",
+        encoding="utf-8-sig",
+    )
+    subprocess.run([compiler(), "/Qp", "fixture.iss"], check=True, cwd=stage, timeout=120)
+    subprocess.run([stage / "old-setup.exe", *flags, f"/DIR={folder}"], check=True, timeout=120)
+    marker = folder / "keep.txt"
+    marker.write_bytes(b"user-owned test note")
+    try:
+        require((previous / "AILab3.lnk").is_file(), "Old shortcut missing")
+        # No /DIR: the stable AppId must carry over the previous installation location.
+        subprocess.run([setup, *flags], check=True, timeout=120)
+        require((folder / "AILab.exe").is_file(), "Lost original installation location")
+        require(not (folder / "AILab3.exe").exists(), "Stale application binary")
+        require((current / "AILab.lnk").is_file(), "New shortcut missing")
+        require((current / "AILab Guide.lnk").is_file(), "New guide missing")
+        require(not (previous / "AILab3.lnk").exists(), "Stale application shortcut")
+        require(not (previous / "AILab3 Guide.lnk").exists(), "Stale help shortcut")
+        require(len(list(folder.glob("unins*.exe"))) == 1, "Duplicate uninstallers")
+    finally:
+        subprocess.run([next(folder.glob("unins*.exe")), *flags], check=True, timeout=120)
+    require(marker.read_bytes() == b"user-owned test note", "Unrelated file was touched")
+    require(not (folder / "AILab.exe").exists(), "Uninstall after upgrade failed")
+    print("PASS: previous identity, upgrade in place, menu, uninstall and unrelated file")
+
+
 def test_installer(archive):
     # Never update an existing user's program or uninstall registration as a test.
     require(
@@ -78,7 +138,16 @@ def test_installer(archive):
         and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted",
         "Silent installer tests are only supported on fresh GitHub-hosted Windows runners",
     )
+    import winreg
     from check_windows import gui_startup
+
+    # A previous per-user registration would invalidate both the test and its isolation.
+    key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.zergling900.ailab3_is1"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key):
+            raise RuntimeError("Refusing to replace an existing AILab installation")
+    except FileNotFoundError:
+        pass
 
     validate_archive(archive)
     setup = archive.with_name(NAME + ".exe")
@@ -87,7 +156,7 @@ def test_installer(archive):
         "Installer digest mismatch",
     )
     with ZipFile(archive) as z:
-        raw = z.read("AILab3/manifest.json")
+        raw = z.read("AILab/manifest.json")
         items = json.loads(raw)["files"]
     flags = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
     with tempfile.TemporaryDirectory(prefix="install-test-", ignore_cleanup_errors=True) as temp:
@@ -105,8 +174,10 @@ def test_installer(archive):
             before = digest(data)
         finally:
             subprocess.run([uninstaller, *flags], check=True, timeout=120)
-        require(not (folder / "AILab3.exe").exists(), "Uninstall did not remove program")
+        require(not (folder / "AILab.exe").exists(), "Uninstall did not remove program")
         require(digest(data) == before, "Uninstall changed the synthetic library")
+        test_upgrade(setup, base, flags)
+        require(digest(data) == before, "Upgrade changed the synthetic library")
     print("PASS: per-user setup, installed contents, GUI, uninstall, separate library retained")
 
 

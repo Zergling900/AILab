@@ -82,6 +82,7 @@ def executable(key):
             HOME / ".antigravity/bin/agy",
             "/Applications/Antigravity.app/Contents/Resources/bin/agy",
             HOME / "Library/Application Support/Antigravity/bin/agy",
+            HOME / "Desktop/AILab/.local/antigravity/agy",
             HOME / "Desktop/AILab3/.local/antigravity/agy",
         ]
     options += [Path(p) / name for p in (HOME / ".local/bin", "/opt/homebrew/bin", "/usr/local/bin")]

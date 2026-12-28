@@ -47,7 +47,7 @@ def main():
     try:
         lock_workspace(lock)
     except (BlockingIOError, PermissionError):
-        send({"error": "已有另一个 AILab3 实例打开了此数据目录。", "fatal": True})
+        send({"error": "已有另一个 AILab 实例打开了此数据目录。", "fatal": True})
         return 1
     try:
         app = App(home, publish)

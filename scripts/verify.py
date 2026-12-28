@@ -98,7 +98,7 @@ def main():
     python("check_memory.py")
     run("cargo", "build", *compile_flags)
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "src-tauri/target"))
-    exe = target_dir / TARGET / "release/ailab3.exe"
+    exe = target_dir / TARGET / "release/ailab.exe"
     python(
         "package_windows.py",
         "--exe",

@@ -4,7 +4,7 @@
 
 ## 启用与停用
 
-AILab3 与 Chalk 读取同一份本机描述文件。配置在课题、仓库和文献同步范围之外。默认没有这个文件。创建普通的 UTF-8 文本文件，保存后重启应用。停用时将文件改名为 `trajectory.json.off`，随后重启。保留应用程序和数据文件。
+AILab 与 Chalk 读取同一份本机描述文件。配置在课题、仓库和文献同步范围之外。默认没有这个文件。创建普通的 UTF-8 文本文件，保存后重启应用。停用时将文件改名为 `trajectory.json.off`，随后重启。保留应用程序和数据文件。
 
 - Mac 路径为 `~/Library/Application Support/ResearchTools/trajectory.json`。使用自己的账户创建，不能允许其他用户改写。示例采用自装的 AIScope。
 

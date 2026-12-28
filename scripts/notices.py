@@ -106,7 +106,7 @@ def generate(output, target):
         "Microsoft Edge WebView2 runtime is provided by the operating environment.\n"
     )
     header = (
-        "AILab3 | Third-party software\n"
+        "AILab | Third-party software\n"
         "Dependency inventory and upstream notices. Includes some build-time components.\n"
         f"{runtime}"
         "Rust crate sources: https://crates.io/crates/<name>/<version>\n"
@@ -120,7 +120,7 @@ def generate(output, target):
         "Optional external interoperability, not bundled: AIScope by Atsushi M. Ito.\n"
         "https://github.com/atsushi-m-ito/AIScope\n"
         "This independent integration does not imply endorsement.\n"
-        "Upstream notices for reference only, not a license for AILab3:\n\n"
+        "Upstream notices for reference only, not a license for AILab:\n\n"
         + (ROOT / "docs/licenses/AIScope.txt").read_text(encoding="utf-8"),
     )
     output.write_text(

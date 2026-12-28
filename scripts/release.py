@@ -16,10 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = json.loads((ROOT / "package.json").read_text("utf-8"))["version"]
 TAG = "v" + VERSION
 PACKAGES = {
-    "AILab3-macos-arm64": [f"AILab3-{VERSION}-macos-arm64.dmg"],
-    "AILab3-windows-x64": [
-        f"AILab3-{VERSION}-windows-x64-setup.exe",
-        f"AILab3-{VERSION}-windows-x64.zip",
+    "AILab-macos-arm64": [f"AILab-{VERSION}-macos-arm64.dmg"],
+    "AILab-windows-x64": [
+        f"AILab-{VERSION}-windows-x64-setup.exe",
+        f"AILab-{VERSION}-windows-x64.zip",
     ],
 }
 
@@ -101,9 +101,11 @@ def checked_assets(root):
 
 def notes(head, assets):
     lines = [
+        "AILab3 桌面工作台现更名为 AILab。已有课题沿用原数据目录。升级前请保存草稿并退出原应用。",
+        "",
         "## 下载与安装",
         "",
-        "- **Mac（Apple 芯片）**　打开 DMG，将 AILab3 拖入「应用程序」。",
+        "- **Mac（Apple 芯片）**　打开 DMG，将 AILab 拖入「应用程序」。",
         "- **Windows 11 x64**　下载末尾为 -setup.exe 的安装程序，也可选 ZIP 完整解压。需要 WebView2。",
         "- 升级前请完整退出、备份工作区。安装包不包含课题、模型登录、密钥或 AIScope。",
         "- Mac 尚无 Developer ID 签名与公证，Windows 尚未签名。请核对来源和校验值，保留系统保护。",
@@ -119,11 +121,11 @@ def notes(head, assets):
     lines += [
         "",
         (
-            f"[版本说明]({base}/CHANGELOG.md) · [使用手册]({base}/docs/USER_GUIDE.md) · "
+            f"[升级说明]({base}/docs/UPGRADE.md) · [版本说明]({base}/CHANGELOG.md) · [使用手册]({base}/docs/USER_GUIDE.md) · "
             f"[Mac]({base}/docs/MACOS.md) · [Windows]({base}/docs/WINDOWS.md)"
         ),
         "",
-        f"<!-- ailab3-release {head} -->",
+        f"<!-- ailab-release {head} -->",
     ]
     return "\n".join(lines)
 
@@ -133,7 +135,7 @@ def current_release():
 
 
 def publish(head, assets):
-    title = f"AILab3 {TAG}"
+    title = f"AILab {TAG}"
     release = current_release()
     if release is None:
         command(
@@ -159,7 +161,7 @@ def publish(head, assets):
                 break
     require(release is not None, "Cannot find release draft")
     require(
-        f"<!-- ailab3-release {head} -->" in (release["body"] or ""),
+        f"<!-- ailab-release {head} -->" in (release["body"] or ""),
         "Preserving an unrelated release or draft",
     )
     uploaded = {a["name"]: a for a in release["assets"]}

@@ -1,14 +1,16 @@
-# AILab3
+# AILab
 
-在「扩展」里展开[插件开发指南](docs/PLUGINS.md)。复制[四种动作的完整示例](plugins/studio.evidence.json)，保存为 JSON，再从「安装本地扩展」先预览后确认。
-
-个人科研工作台 · macOS Apple Silicon / Windows 11 x64 · 0.7.1
+个人科研工作台 · macOS Apple Silicon / Windows 11 x64 · 0.8.0
 
 直接告诉助手想做什么。日常工作由一位成员答复，需要交叉检查时再邀请其他成员。课题进展从原始对话和已确认的研究记录中读取，待办清单按需使用。
 
 桌面应用使用系统 WebView、Rust 和内置 Python 引擎。发布包在本机运行，不用启动浏览器、网页服务器或数据库服务。模型仍通过各自的客户端或 API 联网。
 
+改名后首次使用请读[已有工作区与旧仓库说明](docs/UPGRADE.md)。从 0.8 起，桌面工作台统一称为 AILab，沿用 AILab3 的数据和版本历史。
+
 ## 从这里开始
+
+在「扩展」里展开[插件开发指南](docs/PLUGINS.md)。复制[四种动作的完整示例](plugins/studio.evidence.json)，保存为 JSON，再从「安装本地扩展」先预览后确认。
 
 | 我想做什么 | 阅读 |
 | --- | --- |
@@ -18,19 +20,19 @@
 | 配好开发环境，自己构建 | [环境和依赖](docs/DEPENDENCIES.md) · [开发与打包](docs/DEVELOPMENT.md) |
 | 验收安装包或参与改进 | [测试与验收](docs/TESTING.md) · [贡献说明](CONTRIBUTING.md) · [隐私与问题报告](SECURITY.md) |
 
-有仓库读取权限的用户可从 [GitHub Releases](https://github.com/Zergling900/AIlab3/releases/latest) 选择安装包。收到维护者单独发来的安装包也可直接安装。GitHub 自动提供的 Source code 压缩包需要自行编译。
+有仓库读取权限的用户可从 [GitHub Releases](https://github.com/Zergling900/AILab/releases/latest) 选择安装包。收到维护者单独发来的安装包也可直接安装。GitHub 自动提供的 Source code 压缩包需要自行编译。
 
 | 电脑 | 选择的文件 | 使用方式 |
 | --- | --- | --- |
-| Apple 芯片 Mac | `*-macos-arm64.dmg` | 打开后把 AILab3 拖入「应用程序」 |
+| Apple 芯片 Mac | `*-macos-arm64.dmg` | 打开后把 AILab 拖入「应用程序」 |
 | Windows 11 x64 | `*-windows-x64-setup.exe` | 安装到当前用户目录，在开始菜单打开 |
-| Windows 免安装 | `*-windows-x64.zip` | 全部解压后双击 AILab3.exe |
+| Windows 免安装 | `*-windows-x64.zip` | 全部解压后双击 AILab.exe |
 
 每个文件附同名 .sha256。升级前完整退出并备份数据。Mac 使用临时签名，未做 Developer ID 签名和公证。Windows 未签名，需要微软 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。请核对可信来源和校验值，保留系统安全设置。应用不附带模型登录、研究库或 [AIScope 程序](docs/AISCOPE.md)。
 
 ## 已有应用时
 
-双击 `AILab3.exe` 或 `AILab3.app`，进入「研究手记」。第一次打开不会自动调用模型。即使没有安装任何客户端，也可以写本机笔记、管理文件和课题。
+双击 `AILab.exe` 或 `AILab.app`，进入「研究手记」。第一次打开不会自动调用模型。即使没有安装任何客户端，也可以写本机笔记、管理文件和课题。
 
 1. 点右上角的成员图标，检查客户端、型号和档位。先登录自己打算用的客户端。每个课题可以单独配置成员。
 2. 在输入框左下角选择成员，也可以在**消息开头**点名。回车发送，Shift + 回车换行。引用材料中的点名不会改变收件人。
@@ -117,7 +119,7 @@
 
 「工作台设置 → 外观与主题」可预览群青、赤陶、夜航和紫砚，分别调整阅读与代码字号。「扩展」也可导入主题文件。只有「应用主题」会写入本机偏好。
 
-AILab3 与 Adatom 共用 `adatom.theme.v1`。任选一套[内置主题](themes/builtin)导出，或将[芦苇](themes/examples/reed.adatom-theme.json)与[暮金](themes/examples/amber.adatom-theme.json)直接导入两个应用。Adatom「复制主题」的内容可粘贴到 AILab3「编辑 JSON」。文件只携带外观设计，双方各自选择、生效和保存。[制作指南和完整验收表](docs/THEMES.md)在主题窗口内也可阅读。
+AILab 与 Adatom 共用 `adatom.theme.v1`。任选一套[内置主题](themes/builtin)导出，或将[芦苇](themes/examples/reed.adatom-theme.json)与[暮金](themes/examples/amber.adatom-theme.json)直接导入两个应用。Adatom「复制主题」的内容可粘贴到 AILab「编辑 JSON」。文件只携带外观设计，双方各自选择、生效和保存。[制作指南和完整验收表](docs/THEMES.md)在主题窗口内也可阅读。
 
 ## 数据与扩展
 

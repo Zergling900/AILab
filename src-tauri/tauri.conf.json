@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AILab3",
-  "version": "0.7.1",
+  "productName": "AILab",
+  "version": "0.8.0",
   "identifier": "io.github.zergling900.ailab3",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "AILab3",
+        "title": "AILab",
         "width": 1320,
         "height": 846,
         "minWidth": 890,

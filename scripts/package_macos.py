@@ -17,8 +17,8 @@ from guide import copy_examples, render
 from notices import generate
 from package_windows import ROOT, VERSION, digest
 
-PRODUCT = ROOT / "src-tauri/target/release/bundle/macos/AILab3.app"
-STEM = f"AILab3-{VERSION}-macos-arm64"
+PRODUCT = ROOT / "src-tauri/target/release/bundle/macos/AILab.app"
+STEM = f"AILab-{VERSION}-macos-arm64"
 NOTICES = "Third-party notices.txt"
 GUIDE = "开始使用.html"
 
@@ -60,7 +60,7 @@ def check_contents(app):
         info["CFBundleIdentifier"] != "io.github.zergling900.ailab3"
         or info["CFBundleShortVersionString"] != VERSION
         or info["CFBundleVersion"] != VERSION
-        or info["CFBundleExecutable"] != "ailab3"
+        or info["CFBundleExecutable"] != "ailab"
     ):
         raise ValueError("Unexpected bundle identity or version")
     resources = root / "Contents/Resources"
@@ -69,8 +69,8 @@ def check_contents(app):
     ):
         raise ValueError("Missing guide or notices")
     for binary in (
-        root / "Contents/MacOS/ailab3",
-        *(resources / "engine" / name for name in ("ailab3-engine", "ailab3-pdf", "ailab3-share")),
+        root / "Contents/MacOS/ailab",
+        *(resources / "engine" / name for name in ("ailab-engine", "ailab-pdf", "ailab-share")),
     ):
         if not os.access(binary, os.X_OK):
             raise ValueError("Missing executable: " + binary.name)
@@ -88,9 +88,9 @@ def check_image(image, destination):
     try:
         if os.readlink(mount / "Applications") != "/Applications":
             raise ValueError("Missing Applications link")
-        app = destination / "安装 检查/AILab3.app"
+        app = destination / "安装 检查/AILab.app"
         app.parent.mkdir()
-        run("ditto", mount / "AILab3.app", app)
+        run("ditto", mount / "AILab.app", app)
         for name in (GUIDE, NOTICES):
             if digest(mount / name) != digest(app / "Contents/Resources" / name):
                 raise ValueError("Inconsistent guide or notices")
@@ -107,7 +107,7 @@ def check_image(image, destination):
                 raise RuntimeError("Unable to unmount test disk")
             time.sleep(2)
     check_contents(app)
-    engine = app / "Contents/Resources/engine/ailab3-engine"
+    engine = app / "Contents/Resources/engine/ailab-engine"
     for script in ("check_broker.py", "check_imports.py", "check_appearance.py"):
         run(sys.executable, "-B", ROOT / "scripts" / script, "--engine", engine)
     print("PASS: macOS DMG, drag-copy, arm64, signature, offline guide and installed engine")
@@ -135,7 +135,7 @@ def build(out):
             "create",
             "-quiet",
             "-volname",
-            "AILab3",
+            "AILab",
             "-srcfolder",
             stage,
             "-fs",

@@ -13,7 +13,7 @@ def check(obj):
         or obj.get("api") != 1
         or obj.keys() - {"api", "id", "name", "description", "entries", "version"}
     ):
-        raise ValueError("插件需使用 AILab3 API 1。")
+        raise ValueError("插件需使用 AILab API 1。")
     ident = clean(obj.get("id"), 60)
     if not re.fullmatch(r"[a-z][a-z0-9.-]*", ident):
         raise ValueError("插件编号不合法。")

@@ -141,7 +141,7 @@ describe('三层记忆', () => {
   it('可从工作台设置直接打开个人说明', () => {
     const f = fixture()
     f.mount(<General />)
-    expect(screen.getByText('AILab3 · ' + version)).toBeTruthy()
+    expect(screen.getByText('AILab · ' + version)).toBeTruthy()
     f.click(/个人说明/)
     expect(f.modal).toHaveBeenCalledWith({ type: 'memory' })
   })

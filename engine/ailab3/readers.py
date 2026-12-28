@@ -14,7 +14,7 @@ SCRIPTS = {"pdf": "pdf_text.swift", "share": "share_reader.swift"}
 def run_reader(kind, data):
     if host.WINDOWS:
         return windows_reader(kind, data)
-    name = "ailab3-" + kind
+    name = "ailab-" + kind
     if getattr(sys, "frozen", False):
         command = [str(Path(sys.executable).parent / name)]
     else:

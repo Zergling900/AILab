@@ -9,7 +9,7 @@ from ailab3 import themes
 
 
 def main():
-    parser = argparse.ArgumentParser(description="校验 AILab3 / Adatom 通用主题")
+    parser = argparse.ArgumentParser(description="校验 AILab / Adatom 通用主题")
     parser.add_argument("files", nargs="+", type=Path)
     args = parser.parse_args()
     failed = False

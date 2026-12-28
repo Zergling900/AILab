@@ -40,7 +40,7 @@ def verify(path):
 
 
 def main():
-    cli = argparse.ArgumentParser(description="离线检查 AILab3 工作流插件，不写入课题。")
+    cli = argparse.ArgumentParser(description="离线检查 AILab 工作流插件，不写入课题。")
     cli.add_argument("files", nargs="+", type=Path)
     bad = False
     for path in cli.parse_args().files:

@@ -10,7 +10,7 @@ assignees: ""
 
 ## 使用环境
 
-- AILab3 版本或提交号
+- AILab 版本或提交号
 - Windows / macOS 版本与 x64 / ARM64
 - 完整应用 ZIP、Mac 应用或源码开发版
 - 可选的客户端名称和版本，无需提供账号

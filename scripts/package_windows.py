@@ -30,7 +30,7 @@ WHEELS = {
 }
 # webview2-com-sys 0.39.1. MSVC links its static loader by default.
 LOADER_HASH = "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"
-STEM = f"AILab3-{VERSION}-windows-x64"
+STEM = f"AILab-{VERSION}-windows-x64"
 # A positive list prevents a forgotten local experiment in engine/ from being shared.
 MODULES = [
     "__init__",
@@ -180,7 +180,7 @@ def assemble(args, folder):
         raise ValueError("Build with CPython 3.13 to match the embedded interpreter")
     exe = args.exe.read_bytes()
     imports = dll_imports(exe)
-    (folder / "AILab3.exe").write_bytes(exe)
+    (folder / "AILab.exe").write_bytes(exe)
     if "webview2loader.dll" in imports and args.loader is None:
         raise ValueError("Dynamic WebView2Loader.dll required. Supply --loader for GNU builds.")
     if args.loader:
@@ -231,7 +231,7 @@ def package(args):
         raise FileExistsError("Choose a new --out directory to keep the earlier build")
     with tempfile.TemporaryDirectory(prefix="ailab3-package-", dir=args.out) as temp:
         root = Path(temp)
-        folder = root / "AILab3"
+        folder = root / "AILab"
         folder.mkdir()
         assemble(args, folder)
         zipped = root / archive.name

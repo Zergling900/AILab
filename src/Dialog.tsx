@@ -83,7 +83,7 @@ export default function Dialog({
     review: '审阅修改',
     card: v.card ? '修订研究记录' : '加入课题现状',
     detail: '查看资料',
-    quit: '退出 AILab3？',
+    quit: '退出 AILab？',
     confirm: v.title,
     pay: v.title,
   }

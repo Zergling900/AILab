@@ -1,5 +1,11 @@
 # 验证记录
 
+## 0.8.0 更名与升级
+
+- 发布测试在两个平台检查展示名、版本、产物清单及旧标识保留。旧工作台目录和初代资料应并存，旧版 AILAB3_HOME 仍可临时选择工作区。
+- Windows 的安装验收仅限全新 GitHub 托管运行器。在首次安装和卸载之外，还会安装一个模拟 0.7.1 注册信息和快捷方式的夹具，检查再次安装后的程序路径、菜单、独立数据和非程序文件。夹具不执行历史版本代码。
+- 具体平台结果以[当前提交对应的工作流](https://github.com/Zergling900/AILab/actions)为准。以下章节保留当时的应用名、版本及文件名。
+
 ## 0.7.1 插件开发指南
 
 - [工作流清单](PLUGINS.md)测试涵盖示例文本一致性、四种动作、非法权限与越界参数、临时安装及重启读取、复制授权失败、两种发行手册及安装包示例清单。离线检查器不连接生产课题。
@@ -10,15 +16,15 @@
 - 在 Apple Silicon Mac，Python 执行 155 项（其中 1 项 Windows 专用，按平台跳过），前端通过 58 项，Rust 通过 6 项。另通过 Clippy、Mac 磁盘映像挂载、复制、签名、包内引擎及离线说明检查。
 - 新增本机字体选取与双语过滤、保存与取消、过期设置保护、字体集合解析、损坏副本、下载确认和校验失败回归。下载清单测试不会发出真实请求。
 - 在未安装描述文件的合成目录验证无默认入口、常规 XYZ 可读取、无效路径及多余参数被拒绝。单独用本机可选解析器对照自带示例，MD3 为 5 帧、141 个原子，CUBE 有 60 个原子。程序、样例和个人设置不参与发布。
-- Windows 和对应提交的最终产物以 [Actions](https://github.com/Zergling900/AIlab3/actions) 和 [私有发行记录](https://github.com/Zergling900/AIlab3/releases) 为准。Windows 托管运行器验证不代替用户电脑上的缩放、安全策略和客户端兼容性检查。
+- Windows 和对应提交的最终产物以 [Actions](https://github.com/Zergling900/AILab/actions) 和 [私有发行记录](https://github.com/Zergling900/AILab/releases) 为准。Windows 托管运行器验证不代替用户电脑上的缩放、安全策略和客户端兼容性检查。
 
 ## 0.6.0 发行包
 
-正式安装包的校验值以 [v0.6.0 Release](https://github.com/Zergling900/AIlab3/releases/tag/v0.6.0) 及随包摘要为准，按标签和提交查看 [Actions](https://github.com/Zergling900/AIlab3/actions)。可按[验收指南](TESTING.md)复核实际交付件。下方预览版的哈希不能用于校验正式包。
+正式安装包的校验值以 [v0.6.0 Release](https://github.com/Zergling900/AILab/releases/tag/v0.6.0) 及随包摘要为准，按标签和提交查看 [Actions](https://github.com/Zergling900/AILab/actions)。可按[验收指南](TESTING.md)复核实际交付件。下方预览版的哈希不能用于校验正式包。
 
 ## 历史记录 · Windows x64 预览版与双平台验收
 
-2026-12-27 UTC，应用与测试代码提交 [2d32c30](https://github.com/Zergling900/AIlab3/commit/2d32c302408e1989d0576d001f4a337147c2add6)。[GitHub Actions 原生验收](https://github.com/Zergling900/AIlab3/actions/runs/52147640508) 两项任务均成功。链接访问权限与仓库一致。后续纯文档更新不改变该压缩包。
+2026-12-27 UTC，应用与测试代码提交 [2d32c30](https://github.com/Zergling900/AILab/commit/2d32c302408e1989d0576d001f4a337147c2add6)。[GitHub Actions 原生验收](https://github.com/Zergling900/AILab/actions/runs/52147640508) 两项任务均成功。链接访问权限与仓库一致。后续纯文档更新不改变该压缩包。
 
 | 环境 | 引擎与打包测试 | 界面测试 | Rust 测试 | 应用检查 |
 | --- | --- | --- | --- | --- |

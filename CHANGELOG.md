@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.8.0 · AILab
+
+- 现行桌面应用、菜单、安装程序、文档与发行版统一使用 AILab 名称，仓库迁到 [Zergling900/AILab](https://github.com/Zergling900/AILab)。此前的标签和附件保留原名。
+- 继续使用原工作区、应用标识、主题 ID、插件 API 和模型配置。在 Mac 的新桌面目录发现 Antigravity 时优先使用它，旧的开发路径仍可识别。
+- 升级和初代仓库的去向见[迁移说明](docs/UPGRADE.md)。
+
 详细测试结果和适用范围见[验证记录](docs/VALIDATION.md)。Windows 用户可先看[开始使用](docs/WINDOWS.md)。
 
 ## 0.7.1 · 插件开发指南

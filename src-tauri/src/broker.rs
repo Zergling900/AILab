@@ -79,7 +79,7 @@ fn engine(app: &AppHandle) -> std::io::Result<Child> {
     } else if cfg!(windows) {
         windows_engine(&resources)
     } else {
-        Command::new(resources.join("engine/ailab3-engine"))
+        Command::new(resources.join("engine/ailab-engine"))
     };
     #[cfg(windows)]
     {
@@ -258,7 +258,7 @@ mod tests {
 
     #[test]
     fn windows_runtime_arguments_are_paths_not_shell_text() {
-        let root = std::path::Path::new("资料 & Tools/AILab3");
+        let root = std::path::Path::new("资料 & Tools/AILab");
         let cmd = windows_engine(root);
         let runtime = root.join("engine");
         assert_eq!(cmd.get_program(), runtime.join("python.exe"));

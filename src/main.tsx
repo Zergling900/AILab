@@ -216,7 +216,7 @@ function App() {
     return (
       <main className="startup" data-tauri-drag-region>
         <Mark width={65} />
-        <b>AILab3</b>
+        <b>AILab</b>
         {error ? (
           <>
             <p>{error}</p>

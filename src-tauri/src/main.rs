@@ -50,7 +50,7 @@ fn request_quit(app: &AppHandle) {
 // its keyboard shortcut through the same confirmation path as the status item.
 #[cfg(target_os = "macos")]
 fn menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let quit = MenuItem::with_id(handle, "app-quit", "退出 AILab3", true, Some("CmdOrCtrl+Q"))?;
+    let quit = MenuItem::with_id(handle, "app-quit", "退出 AILab", true, Some("CmdOrCtrl+Q"))?;
     let new = MenuItem::with_id(handle, "app-new", "新建课题…", true, Some("CmdOrCtrl+N"))?;
     let import = MenuItem::with_id(handle, "app-import", "导入课题…", true, Some("CmdOrCtrl+O"))?;
     Menu::with_items(
@@ -58,14 +58,14 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &[
             &Submenu::with_items(
                 handle,
-                "AILab3",
+                "AILab",
                 true,
                 &[
-                    &Native::about(handle, Some("关于 AILab3"), None)?,
+                    &Native::about(handle, Some("关于 AILab"), None)?,
                     &Native::separator(handle)?,
                     &Native::services(handle, Some("服务"))?,
                     &Native::separator(handle)?,
-                    &Native::hide(handle, Some("隐藏 AILab3"))?,
+                    &Native::hide(handle, Some("隐藏 AILab"))?,
                     &Native::hide_others(handle, Some("隐藏其他应用"))?,
                     &Native::separator(handle)?,
                     &quit,
@@ -169,14 +169,14 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("Failed to start AILab3");
+        .expect("Failed to start AILab");
     run(app)
 }
 
 fn install_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let open = MenuItem::with_id(app, "open", "打开工作台", true, None::<&str>)?;
     let new_topic = MenuItem::with_id(app, "new", "新建课题…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出 AILab3", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "退出 AILab", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &new_topic, &quit])?;
     let _tray = TrayIconBuilder::new()
         .icon(
@@ -184,7 +184,7 @@ fn install_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 .ok_or("missing tray icon")?
                 .clone(),
         )
-        .tooltip("AILab3 · 科研工作台")
+        .tooltip("AILab · 科研工作台")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
