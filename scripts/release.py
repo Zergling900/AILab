@@ -101,7 +101,7 @@ def checked_assets(root):
 
 def notes(head, assets):
     lines = [
-        "AILab3 桌面工作台现更名为 AILab。已有课题沿用原数据目录。升级前请保存草稿并退出原应用。",
+        "修正 0.8.0 侧栏标题残留的数字 3。原 AILab3 工作区可以继续使用，升级前请保存草稿并退出原应用。",
         "",
         "## 下载与安装",
         "",

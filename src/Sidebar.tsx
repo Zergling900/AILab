@@ -282,9 +282,7 @@ export default function Sidebar() {
       {!windows && <div className="safe" data-tauri-drag-region />}
       <div className="brand" data-tauri-drag-region>
         <Mark width={33} />
-        <b>
-          AILab<span>3</span>
-        </b>
+        <b>AILab</b>
         <div className="fill" data-tauri-drag-region />
         <IconButton label={'新建课题 ' + shortcut('N')} onClick={() => modal({ type: 'new' })}>
           <Plus />

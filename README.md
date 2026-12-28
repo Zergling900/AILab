@@ -1,6 +1,6 @@
 # AILab
 
-个人科研工作台 · macOS Apple Silicon / Windows 11 x64 · 0.8.0
+个人科研工作台 · macOS Apple Silicon / Windows 11 x64 · 0.8.1
 
 直接告诉助手想做什么。日常工作由一位成员答复，需要交叉检查时再邀请其他成员。课题进展从原始对话和已确认的研究记录中读取，待办清单按需使用。
 

@@ -122,6 +122,17 @@ describe('对话与进展', () => {
     expect(call).not.toHaveBeenCalled()
   })
 
+  it('侧栏显示完整的产品名，包含在不同元素中拼接的文字', () => {
+    const { ctx } = mockLab()
+    Object.assign(ctx.b, { busy: [], topics: [] })
+    const { container } = render(
+      <Lab.Provider value={ctx}>
+        <Sidebar />
+      </Lab.Provider>,
+    )
+    expect(container.querySelector('.sidebar .brand b')?.textContent).toBe('AILab')
+  })
+
   it('合并的旧课题默认收拢，展开后可以访问原课题，普通分支仍可见', () => {
     const { ctx, go } = mockLab()
     Object.assign(ctx.b, {

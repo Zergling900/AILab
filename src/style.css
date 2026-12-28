@@ -413,10 +413,6 @@ button.text-link:not(:disabled):hover {
   font-weight: 690;
   letter-spacing: -0.65px;
 }
-.brand span {
-  color: var(--blue);
-  margin-left: 1px;
-}
 .brand .icon-btn {
   background: var(--surface);
   box-shadow: 0 1px 3px #152d5610;
