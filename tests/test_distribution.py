@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "engine")]
 import guide
 import installer_windows
+import notices
 import package_macos
 import package_windows as pack
 from ailab3 import __version__
@@ -26,6 +27,22 @@ class Distribution(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="发布 试验-")
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+
+    def test_notices_preserve_project_and_dependency_terms(self):
+        (self.root / "LICENSE").write_text("Example third-party terms", encoding="utf-8")
+        npm = [(self.root, "react", "1.0.0", "MIT", "npm")]
+        crates = [(self.root, "example", "1.2.3", "MPL-2.0", "crates.io")]
+        output = self.root / "result.txt"
+        with patch.object(notices, "npm_dependencies", return_value=npm), patch.object(
+            notices, "rust_dependencies", return_value=crates
+        ):
+            notices.generate(output, "x86_64-pc-windows-msvc")
+        text = output.read_text(encoding="utf-8")
+        self.assertIn((ROOT / "LICENSE").read_text(encoding="utf-8").strip(), text)
+        self.assertIn("Copyright (c) 2026 Zergling900", text)
+        self.assertIn("Example third-party terms", text)
+        self.assertIn("https://crates.io/crates/example/1.2.3", text)
+        self.assertIn((ROOT / "docs/licenses/AIScope.txt").read_text(encoding="utf-8").strip(), text)
 
     def test_version_matches_locked_project(self):
         self.assertEqual(pack.VERSION, __version__)

@@ -80,10 +80,13 @@ def mac_runtime():
 def generate(output, target):
     inventory = []
     texts = {}
+    mpl_sources = []
     for path, name, version, license_name, source in sorted(
         [*npm_dependencies(), *rust_dependencies(target)], key=lambda row: (row[4], row[1], row[2])
     ):
         key = f"{source}  {name} {version}"
+        if source == "crates.io" and "MPL-2.0" in (license_name or ""):
+            mpl_sources.append(f"https://crates.io/crates/{name}/{version}")
         inventory.append(f"{key}  {license_name or ''}")
         for item in sorted(path.iterdir()):
             if (
@@ -123,6 +126,20 @@ def generate(output, target):
         "Upstream notices for reference only, not a license for AILab:\n\n"
         + (ROOT / "docs/licenses/AIScope.txt").read_text(encoding="utf-8"),
     )
+    if mpl_sources:
+        blocks.insert(
+            0,
+            "Source for MPL-2.0 components is available under the MPL at these URLs:\n"
+            + "\n".join(mpl_sources),
+        )
+    original = (ROOT / "LICENSE").read_text(encoding="utf-8").strip()
     output.write_text(
-        header + "\n".join(inventory) + "\n\n" + "\n\n---\n\n".join(blocks), encoding="utf-8"
+        "AILab | Original work\n\n"
+        + original
+        + "\n\n---\n\n"
+        + header
+        + "\n".join(inventory)
+        + "\n\n"
+        + "\n\n---\n\n".join(blocks),
+        encoding="utf-8",
     )

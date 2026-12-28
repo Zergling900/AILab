@@ -2,7 +2,7 @@
 
 **AILab 是一款支持多位 AI 协作的个人科研工作台。** 每个课题都有自己的对话、文件和研究记录。你可以先记下观察，请一位助手分析，再邀请其他模型独立核对。几周后回到课题，还能从一条决定找到当时的原话和证据。
 
-[下载桌面应用](https://github.com/Zergling900/AILab/releases/latest) · [Mac 安装](docs/MACOS.md) · [Windows 安装](docs/WINDOWS.md) · [使用手册](docs/USER_GUIDE.md) · [从源码构建](docs/DEVELOPMENT.md)
+[下载桌面应用](https://github.com/Zergling900/AILab/releases/latest) · [Mac 安装](docs/MACOS.md) · [Windows 安装](docs/WINDOWS.md) · [使用手册](docs/USER_GUIDE.md) · [从源码构建](docs/DEVELOPMENT.md) · [MIT 许可证](LICENSE)
 
 ## 第一次使用
 
@@ -147,3 +147,9 @@ AILab 与 Adatom 共用 `adatom.theme.v1`。任选一套[内置主题](themes/bu
 - 加 `--installer` 生成平台安装包，Windows 另需 Inno Setup 6。自动化检查使用合成资料，不需要模型账号。[版本发布指南](docs/RELEASE.md)说明安装包的校验方式和自动发布限制。
 
 [设计与数据流](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [版本记录](CHANGELOG.md) · [后续计划](docs/PLAN.md)
+
+## 许可与第三方组件
+
+AILab 的原创代码和文档采用 [MIT 许可证](LICENSE)，署名为 `Copyright (c) 2026 Zergling900`。你可以使用、修改和再分发，包括商用。再分发软件副本或其实质部分时，请保留版权声明和许可声明。
+
+第三方依赖各自保留原许可，构建时会将声明汇入 `Third-party notices.txt`。Windows 的 Python 运行环境另附许可文件。[AIScope](docs/AISCOPE.md) 是可选的外部程序，未随 AILab 分发。上述授权不涵盖你的课题资料、外部模型服务或投稿论文。

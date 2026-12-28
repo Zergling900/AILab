@@ -1,6 +1,7 @@
 {
   "name": "ailab",
   "private": true,
+  "license": "MIT",
   "version": "0.8.1",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
