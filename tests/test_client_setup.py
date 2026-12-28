@@ -287,6 +287,24 @@ def bundle(entries):
     return out.getvalue()
 
 
+class ClientPaths(unittest.TestCase):
+    def test_missing_user_directory_does_not_break_discovery_or_install_in_cwd(self):
+        for settings in ({}, {"LOCALAPPDATA": "relative"}):
+            with (
+                self.subTest(settings=settings),
+                patch.dict(os.environ, settings, clear=True),
+                patch.object(host, "WINDOWS", True),
+                patch.object(packages, "target", return_value="windows-x64"),
+                patch.object(Path, "home", side_effect=RuntimeError("no user profile")),
+                patch.object(packages, "_open") as request,
+            ):
+                self.assertIsNone(packages.directory())
+                self.assertEqual(packages.installed("gpt"), "")
+                with self.assertRaisesRegex(packages.InstallError, "安装目录不可用"):
+                    packages.install("gpt", threading.Event(), lambda *_: None)
+                request.assert_not_called()
+
+
 class Downloads(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="测试 安装 & ")

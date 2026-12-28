@@ -97,11 +97,16 @@ def target():
 
 def directory():
     # Never derive executable paths from an imported lab, a project or AILAB3_HOME.
-    if host.WINDOWS:
-        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
-    else:
-        base = Path.home() / "Library/Application Support"
-    return base / "AILab Clients"
+    try:
+        if host.WINDOWS:
+            base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
+        else:
+            base = Path.home() / "Library/Application Support"
+    except (RuntimeError, OSError):
+        # A restricted Windows environment can omit both LOCALAPPDATA and
+        # USERPROFILE. There is no safe per-user installation path then.
+        return None
+    return base / "AILab Clients" if base.is_absolute() else None
 
 
 def installed(key):
@@ -109,6 +114,8 @@ def installed(key):
     if not pkg:
         return ""
     root = directory()
+    if root is None:
+        return ""
     exe = root / key / pkg.entry
     if not root.is_absolute() or not exe.is_file() or not os.access(exe, os.X_OK):
         return ""
@@ -232,7 +239,7 @@ def install(key, cancel, progress):
     if not pkg:
         raise InstallError("此平台暂不支持内置下载，请按官方指南安装。")
     base = directory()
-    if not base.is_absolute() or host.linked(base):
+    if base is None or not base.is_absolute() or host.linked(base):
         raise InstallError("安装目录不可用，请检查用户目录或使用官方安装指南。")
     base.mkdir(mode=0o700, parents=True, exist_ok=True)
     dest = base / key
