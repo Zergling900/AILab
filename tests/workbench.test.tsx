@@ -9,6 +9,7 @@ import { Files } from '../src/Files'
 import Markdown from '../src/Markdown'
 import Drawer from '../src/Drawer'
 import Sidebar from '../src/Sidebar'
+import { desk, saveDesk, saveChatPlace, saveFilePlace, chatPlace, filePlace } from '../src/resume'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
@@ -199,7 +200,9 @@ describe('对话与进展', () => {
         ? { version: 0, members: [] }
         : {
             request: { id: 2, body: '帮我检查', ts: 1234, batch: 'b' },
-            replies: [{ id: 3, kind: 'answer', part: 'lead', body: '待核实', author: 'GPT', ts: 1345 }],
+            replies: [
+              { id: 3, kind: 'answer', part: 'lead', body: '待核实', author: 'GPT', ts: 1345 },
+            ],
             records: [{ id: 1, category: 'risk', body: '温度未知', sources: [2], topic: 'lab' }],
           },
     )
@@ -480,7 +483,10 @@ describe('按需读取课题', () => {
 describe('资料可控', () => {
   it('本机有草稿且磁盘已改变时阻止保存和附加', async () => {
     const { ctx, call } = mockLab()
-    localStorage.setItem('file-lab-note.md', JSON.stringify({ base: 'previous', text: '恢复的版本' }))
+    localStorage.setItem(
+      'file-lab-note.md',
+      JSON.stringify({ base: 'previous', text: '恢复的版本' }),
+    )
     call
       .mockResolvedValueOnce([{ path: 'note.md', size: 12, ts: 0 }])
       .mockResolvedValueOnce({ text: '新的磁盘内容', hash: 'changed', versions: [] })
@@ -517,5 +523,146 @@ describe('资料可控', () => {
     expect(call).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('外部资料'))
     expect(call).toHaveBeenCalledWith('web.open', { url: 'https://example.org/a' })
+  })
+})
+
+describe('重启后接着工作', () => {
+  it('工作台只恢复现有课题与被动面板，终端不会自动启动', () => {
+    const { ctx } = mockLab()
+    const boot = { ...ctx.b, dataDir: 'profile', topics: [ctx.t] }
+    saveDesk(boot, { topic: 'lab', panel: 'files', sidebar: false, width: 401 })
+    expect(desk(boot)).toEqual({ topic: 'lab', panel: 'files', sidebar: false, width: 401 })
+    expect(desk({ ...boot, topics: [] })).toBeUndefined()
+    expect(desk({ ...boot, dataDir: 'other' })).toBeUndefined()
+    saveDesk(boot, { topic: 'lab', panel: 'terminal', sidebar: true, width: 3000 })
+    expect(desk(boot)).toMatchObject({ panel: null, width: 850 })
+  })
+  it('文件只从当前课题清单恢复，草稿和光标保留，磁盘变化后仍禁止覆盖', async () => {
+    const { ctx, call } = mockLab()
+    const spot = { path: 'draft.tex', head: 3, top: 45, left: 0 }
+    saveFilePlace(ctx.b, 'lab', spot)
+    expect(filePlace(ctx.b, 'lab', [])).toBeUndefined()
+    expect(
+      filePlace(ctx.b, 'lab', [{ path: 'draft.tex', size: 45, ts: 1, external: 'outside' }]),
+    ).toBeUndefined()
+    expect(filePlace(ctx.b, 'lab', [{ path: 'draft.tex', size: 5000000, ts: 1 }])).toBeUndefined()
+    localStorage.setItem('file-lab-draft.tex', JSON.stringify({ text: '继续这一段', base: 'old' }))
+    call
+      .mockResolvedValueOnce([{ path: 'draft.tex', size: 44, ts: 1 }])
+      .mockResolvedValueOnce({ text: '磁盘新版本', hash: 'new', versions: [] })
+    render(
+      <Lab.Provider value={ctx}>
+        <Files dirty={vi.fn()} />
+      </Lab.Provider>,
+    )
+    const el = (await screen.findByLabelText('编辑课题文件')) as HTMLTextAreaElement
+    expect(el.value).toBe('继续这一段')
+    expect(el.selectionStart).toBe(3)
+    expect(el.scrollTop).toBe(45)
+    expect(screen.getByRole('alert').textContent).toContain('阻止覆盖')
+    expect(call).toHaveBeenCalledTimes(2)
+  })
+  it('恢复旧讨论所在的分页，不请求全部消息或发起新一轮', async () => {
+    const { ctx, call } = mockLab()
+    const msg = {
+      topic: 'lab',
+      kind: 'answer',
+      id: 77,
+      author: 'GPT',
+      ts: 1,
+      meta: {},
+      body: '此处继续阅读',
+    }
+    const place = {
+      anchor: 77,
+      offset: -12,
+      top: 20,
+      last: 90,
+      count: 40,
+      historic: true,
+      open: [],
+    }
+    saveChatPlace(ctx.b, 'lab', place)
+    expect(chatPlace(ctx.b, 'other')).toBeUndefined()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+    vi.mocked(invoke)
+      .mockClear()
+      .mockResolvedValue({ messages: [msg, { ...msg, id: 90, body: '后续内容' }], more: true })
+    try {
+      render(
+        <Lab.Provider value={ctx}>
+          <Chat version={1} />
+        </Lab.Provider>,
+      )
+      await screen.findByText('此处继续阅读')
+      expect(invoke).toHaveBeenCalledWith('rpc', {
+        method: 'messages',
+        params: { topic: 'lab', timeline: true, before: 91, limit: 40 },
+      })
+      expect(document.querySelector('.timeline')?.scrollTop).toBeGreaterThan(0)
+      expect(screen.getByText('回到最新')).toBeTruthy()
+      expect(call).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+  it('读到的消息已不可见时回到最新，绝不重播旧任务', async () => {
+    const { ctx, call } = mockLab()
+    saveChatPlace(ctx.b, 'lab', {
+      anchor: 77,
+      offset: -12,
+      top: 20,
+      last: 90,
+      count: 39,
+      historic: true,
+      open: [],
+    })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+    vi.mocked(invoke)
+      .mockClear()
+      .mockResolvedValueOnce({ messages: [], more: false })
+      .mockResolvedValueOnce({
+        messages: [
+          { topic: 'lab', kind: 'answer', id: 111, author: 'GPT', ts: 1, meta: {}, body: '新讨论' },
+        ],
+        more: false,
+      })
+    try {
+      render(
+        <Lab.Provider value={ctx}>
+          <Chat version={1} />
+        </Lab.Provider>,
+      )
+      await screen.findByText('新讨论')
+      expect(invoke).toHaveBeenCalledTimes(2)
+      expect(chatPlace(ctx.b, 'lab')).toBeUndefined()
+      expect(call).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+  it('恢复草稿收件人和光标，不发送文本或重附文件', async () => {
+    const first = composer({ file: 'note.md', tick: 1 })
+    first.write('尚未发送的草稿')
+    first.input.setSelectionRange(3, 3)
+    fireEvent.select(first.input)
+    first.rendered.unmount()
+    const next = composer()
+    expect(next.input.value).toBe('尚未发送的草稿')
+    expect(next.input.selectionStart).toBe(3)
+    expect(screen.queryByText('note.md')).toBeNull()
+    expect(next.call).not.toHaveBeenCalled()
   })
 })

@@ -1,3 +1,4 @@
+import { saveTree, treePlace } from './resume'
 import { shortcut, windows } from './desktop'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import {
@@ -25,7 +26,15 @@ import { IconButton, Mark } from './bits'
 export default function Sidebar() {
   const { b, t, go, panel, open, modal, change, toast, fail } = useLab()
   const [menu, show] = useState('')
-  const [folded, fold] = useState<Record<string, boolean>>({})
+  const [tree] = useState(() => treePlace(b))
+  const [folded, fold] = useState<Record<string, boolean>>(tree.folded)
+  const container = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (container.current) container.current.scrollTop = tree.top
+  }, [])
+  useEffect(() => {
+    saveTree(b, folded, container.current?.scrollTop ?? 0)
+  }, [folded])
   const [over, setOver] = useState('')
   const [dragging, drag] = useState('')
   const tool = (name: Panel) => open(panel === name ? null : name)
@@ -304,7 +313,11 @@ export default function Sidebar() {
           <Import />
         </IconButton>
       </div>
-      <div className="tree">
+      <div
+        className="tree"
+        ref={container}
+        onScroll={(e) => saveTree(b, folded, e.currentTarget.scrollTop)}
+      >
         {(children.get(null) || []).map((n) => item(n))}
         <div
           className={

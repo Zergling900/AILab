@@ -1,5 +1,6 @@
 import { fileManager, shortcut } from './desktop'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { fileAction, filePlace, saveFilePlace } from './resume'
 import {
   FileText,
   FolderOpen,
@@ -15,7 +16,7 @@ import { choose, type FileRow, size, useLab, fmtDate, fmtTime } from './api'
 import { Blank, IconButton, PanelHeader, Loading } from './bits'
 type FileView = { text: string | null; hash: string; versions: { id: number; ts: number }[] }
 export function Files({ dirty }: { dirty: (v: boolean) => void }) {
-  const { t, call, toast, fail, attach, preview, modal } = useLab()
+  const { b, t, call, toast, fail, attach, preview, modal } = useLab()
   const [files, list] = useState<FileRow[]>()
   const [name, path] = useState('')
   const [text, edit] = useState('')
@@ -27,11 +28,49 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
   const [query, search] = useState('')
   const changed = !!info && (info.text || '') !== text
   const mounted = useRef(true)
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const readyToRestore = useRef<ReturnType<typeof filePlace>>(undefined)
+  const request = useRef(0)
+  function markFile() {
+    const el = editor.current
+    if (!el || !name) return
+    saveFilePlace(b, t.id, {
+      path: name,
+      head: el.selectionStart,
+      top: Math.max(0, el.scrollTop),
+      left: Math.max(0, el.scrollLeft),
+    })
+  }
+  useLayoutEffect(() => {
+    const el = editor.current
+    if (!el || !name) return
+    const saved = readyToRestore.current
+    readyToRestore.current = undefined
+    if (saved?.path === name) {
+      const at = Math.min(saved.head, el.value.length)
+      el.setSelectionRange(at, at)
+      el.scrollTop = saved.top
+      el.scrollLeft = saved.left
+    }
+    markFile()
+  }, [name])
   const key = (s: string) => 'file-' + t.id + '-' + s
   useEffect(() => {
     mounted.current = true
-    refresh()
+    const seq = ++request.current
+    void call<FileRow[]>('files')
+      .then((rows) => {
+        if (seq !== request.current || !mounted.current) return
+        list(rows)
+        const saved = filePlace(b, t.id, rows)
+        if (saved) {
+          readyToRestore.current = saved
+          void load(saved.path)
+        }
+      })
+      .catch(fail)
     return () => {
+      ++request.current
       mounted.current = false
     }
   }, [])
@@ -39,20 +78,30 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
     void call<FileRow[]>('files').then(list).catch(fail)
   }
   async function load(file: string) {
+    const seq = ++request.current
     wait(true)
     try {
       const data = await call<FileView>('file.read', { path: file })
-      if (!mounted.current) return
+      if (!mounted.current || seq !== request.current) return
       path(file)
       view(data)
       show(false)
       create(false)
-      const draft = localStorage.getItem(key(file))
       const body = data.text || ''
-      const saved = draft !== null ? JSON.parse(draft) : null
+      let saved: { base: string; text: string } | undefined
+      try {
+        const v = JSON.parse(localStorage.getItem(key(file)) || 'null')
+        if (v && typeof v.text === 'string') saved = v
+      } catch {
+        toast('无法读取本机草稿，已打开磁盘版本。')
+        edit(body)
+        conflict(false)
+        dirty(false)
+        return
+      }
       const altered = saved && saved.text !== body
-      conflict(!!altered && saved.base !== data.hash)
-      if (altered) {
+      conflict(!!altered && saved?.base !== data.hash)
+      if (saved && altered) {
         edit(saved.text)
         dirty(true)
         toast('已恢复未保存的本机草稿。')
@@ -64,7 +113,7 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
     } catch (e) {
       fail(e)
     } finally {
-      wait(false)
+      if (mounted.current && seq === request.current) wait(false)
     }
   }
   function update(s: string) {
@@ -113,6 +162,7 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
     return () => window.removeEventListener('keydown', fn)
   }, [info, text, pending, stale])
   function back() {
+    saveFilePlace(b, t.id)
     dirty(false)
     view(undefined)
     create(false)
@@ -228,6 +278,10 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
           )}
           <textarea
             className="editor"
+            ref={editor}
+            onSelect={markFile}
+            onKeyUp={markFile}
+            onScroll={markFile}
             value={text}
             disabled={pending}
             spellCheck={false}
@@ -297,13 +351,9 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
           {files
             ?.filter((x) => x.path.toLowerCase().includes(query.toLowerCase()))
             .map((f) => {
-              const visual = /\.(md3|cub|cube|xyz)$/i.test(f.path)
-              const locate =
-                !visual &&
-                (f.size > 384000 ||
-                  /\.(pdf|png|jpe?g|gif|webp|zip|gz|np[yz]|hdf5|h5|tiff?|docx?|xlsx?|bin)$/i.test(
-                    f.path,
-                  ))
+              const action = fileAction(f)
+              const visual = action === 'preview'
+              const locate = action === 'locate'
               return (
                 <div className="file-row" key={f.path}>
                   <button

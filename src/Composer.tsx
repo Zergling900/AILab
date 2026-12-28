@@ -1,3 +1,4 @@
+import { composerPlace, saveComposerPlace } from './resume'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
@@ -55,7 +56,14 @@ export default function Composer({ preset, sent, onNote }: Props) {
   const k = 'draft-' + t.id
   const candidates = t.members.filter((m) => m.enabled && b.providers[m.provider]?.available)
   const localOnly = b.clientMode === 'offline' || (b.clientMode === 'on' && !candidates.length)
+  const [saved] = useState(() => (localStorage.getItem(k) ? composerPlace(b, t.id) : undefined))
   const [ids, select] = useState<string[]>(() => {
+    if (saved) {
+      // Never turn a partially disconnected group into a different audience.
+      return saved.recipients.every((id) => candidates.some((m) => m.id === id))
+        ? saved.recipients
+        : []
+    }
     const current = localStorage.getItem('recipient-' + t.id)
     // Never redirect a follow-up to another provider just because a client went offline.
     if (current) return candidates.some((m) => m.id === current) ? [current] : []
@@ -69,6 +77,18 @@ export default function Composer({ preset, sent, onNote }: Props) {
   const [menu, show] = useState('')
   const [busy, wait] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
+  const resume = useRef(saved)
+  function checkpoint() {
+    const el = area.current
+    if (!el) return
+    saveComposerPlace(
+      b,
+      t.id,
+      el.value
+        ? { recipients: ids, caret: el.selectionStart, scroll: Math.max(0, el.scrollTop) }
+        : undefined,
+    )
+  }
   const locked = useRef(false)
   const composing = useRef(false)
   useEffect(() => onNote?.(note), [note, onNote])
@@ -149,8 +169,15 @@ export default function Composer({ preset, sent, onNote }: Props) {
     if (a) {
       a.style.height = 'auto'
       a.style.height = Math.min(166, Math.max(52, a.scrollHeight)) + 'px'
+      if (resume.current) {
+        const head = Math.min(a.value.length, resume.current.caret)
+        a.setSelectionRange(head, head)
+        a.scrollTop = resume.current.scroll
+        resume.current = undefined
+      }
+      checkpoint()
     }
-  }, [text, k, note])
+  }, [text, k, note, ids])
   useEffect(() => {
     if (!direct) allow('')
     if (note) attach([])
@@ -254,6 +281,8 @@ export default function Composer({ preset, sent, onNote }: Props) {
         <textarea
           aria-label="输入消息"
           ref={area}
+          onSelect={checkpoint}
+          onScroll={checkpoint}
           rows={1}
           value={text}
           maxLength={18000}
@@ -382,7 +411,9 @@ export default function Composer({ preset, sent, onNote }: Props) {
                       <button
                         key={m.id}
                         onClick={() => choose(m)}
-                        disabled={(!note && tokens.length > 0) || !b.providers[m.provider]?.available}
+                        disabled={
+                          (!note && tokens.length > 0) || !b.providers[m.provider]?.available
+                        }
                       >
                         <Badge name={m.name} provider={m.provider} small />
                         <b>{m.name}</b>
@@ -475,8 +506,11 @@ export default function Composer({ preset, sent, onNote }: Props) {
           ? '本机笔记 · 仅在引用或置顶时发给成员'
           : job
             ? '讨论进行中 · 关闭窗口后继续'
-            : (files.length ? '所选成员可读附件' : multi ? '下一条只发给 ' + audience[0] : '回车发送') +
-              '　·　Shift ↵ 换行'}
+            : (files.length
+                ? '所选成员可读附件'
+                : multi
+                  ? '下一条只发给 ' + audience[0]
+                  : '回车发送') + '　·　Shift ↵ 换行'}
       </div>
     </div>
   )

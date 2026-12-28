@@ -1,4 +1,5 @@
-import { UpdateNotice } from "./Updates";
+import { desk, saveDesk } from './resume'
+import { UpdateNotice } from './Updates'
 import { restoreFonts } from './typography'
 import { shortcut, windows } from './desktop'
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
@@ -57,6 +58,10 @@ function App() {
   const [width, setWidth] = useState(396)
   const [changed, setChanged] = useState(false)
   const active = useRef('')
+  const restoredDesk = useRef(false)
+  React.useLayoutEffect(() => {
+    if (b && t && t.id === active.current) saveDesk(b, { topic: t.id, panel, sidebar, width })
+  }, [b?.dataDir, t?.id, panel, sidebar, width])
   const timer = useRef<number>(0)
   const revision = useRef(0)
   const welcomed = useRef(false)
@@ -79,6 +84,7 @@ function App() {
   }, [changed, unsafeDraft, dialog, fail])
   const asking = useRef(false)
   const onQuit = React.useEffectEvent(async () => {
+    window.dispatchEvent(new Event('ailab-before-quit'))
     if (asking.current || dialog?.type === 'quit') return
     if (dialog) {
       asking.current = true
@@ -100,11 +106,20 @@ function App() {
     const gen = ++revision.current
     const state = await rpc<Boot>('bootstrap')
     if (gen !== revision.current) return
-    const preferred = active.current || state.settings.selected
+    const remembered = restoredDesk.current ? undefined : desk(state)
+    const preferred = active.current || remembered?.topic || state.settings.selected
     const id = state.topics.find((x) => x.id === preferred)?.id || state.topics[0].id
     active.current = id
     const detail = await rpc<Topic>('topic', { topic: id, compact: true })
     if (gen !== revision.current) return
+    if (!restoredDesk.current) {
+      restoredDesk.current = true
+      if (remembered && id === remembered.topic) {
+        side(remembered.sidebar)
+        show(remembered.panel)
+        setWidth(remembered.width)
+      }
+    }
     boot(state)
     topic(detail)
     if (!welcomed.current && state.clientMode === 'ask') {

@@ -1,3 +1,4 @@
+import { alignChat, chatPlace, measureChat, saveChatPlace, type Place } from './resume'
 import { shortcut } from './desktop'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -457,11 +458,34 @@ export default function Chat({
   const near = useRef(true)
   const pendingJump = useRef(0)
   const id = t.id
-  const load = (params: Record<string, unknown> = {}, toEnd = true) => {
+  const [start] = useState(() => (jump ? undefined : chatPlace(b, id)))
+  const restoring = useRef(start)
+  const align = useRef<Place | undefined>(undefined)
+  const openOnReturn = useRef(start?.open || [])
+  const load = (params: Record<string, unknown> = {}, toEnd = true, resume?: Place) => {
     const request = ++req.current
     void rpc<Page>('messages', { topic: id, timeline: true, ...params })
       .then((p) => {
         if (req.current !== request) return
+        if (resume) {
+          const present = p.messages.some((m) => m.id === resume.anchor)
+          // The latest page may have advanced while the app was closed.
+          // Seek to the saved window with one bounded query in that case.
+          if (!present && !params.before) {
+            load({ before: resume.last + 1, limit: resume.count }, false, resume)
+            return
+          }
+          restoring.current = undefined
+          if (!present) {
+            latest()
+            return
+          }
+          align.current = resume
+          history(!!params.before)
+          near.current = false
+          put(p)
+          return
+        }
         if (!p.messages.length && params.after) {
           latest()
           return
@@ -472,6 +496,9 @@ export default function Chat({
       .catch(fail)
   }
   function latest() {
+    restoring.current = undefined
+    align.current = undefined
+    saveChatPlace(b, id)
     history(false)
     near.current = true
     changedBelow(false)
@@ -479,11 +506,16 @@ export default function Chat({
     load()
   }
   useEffect(() => {
-    if (!historic && near.current) load()
+    const resume = restoring.current
+    if (resume && !jump)
+      load(resume.historic ? { before: resume.last + 1, limit: resume.count } : {}, false, resume)
+    else if (!historic && near.current) load()
     else changedBelow(true)
   }, [version])
   useEffect(() => {
     if (!jump) return
+    restoring.current = undefined
+    align.current = undefined
     if (list.current?.querySelector('[data-id="' + jump.id + '"]')) {
       highlight(jump.id)
     } else {
@@ -523,6 +555,31 @@ export default function Chat({
       pendingJump.current = 0
       return
     }
+    if (align.current) {
+      const mark = align.current
+      align.current = undefined
+      alignChat(box, mark)
+      // Formulae and Markdown can finish after the first layout pass.
+      // A user gesture always wins over a pending position correction.
+      let live = true
+      const settle = () => {
+        if (live) alignChat(box, mark)
+      }
+      const observer = new ResizeObserver(settle)
+      if (box.firstElementChild) observer.observe(box.firstElementChild)
+      const events = ['wheel', 'pointerdown', 'keydown', 'touchstart']
+      function stop() {
+        live = false
+        observer.disconnect()
+        for (const name of events) box?.removeEventListener(name, stop)
+      }
+      for (const name of events) box.addEventListener(name, stop, { passive: true })
+      const timer = window.setTimeout(stop, 1200)
+      return () => {
+        window.clearTimeout(timer)
+        stop()
+      }
+    }
     if (near.current) box.scrollTop = frontPage ? 0 : box.scrollHeight
     else if (historic) box.scrollTop = 0
   }, [page])
@@ -535,6 +592,38 @@ export default function Chat({
     if (box.firstElementChild) watcher.observe(box.firstElementChild)
     return () => watcher.disconnect()
   }, [page])
+  useLayoutEffect(() => {
+    const el = list.current
+    if (!el || !items.length) return
+    let timer = 0
+    function checkpoint() {
+      window.clearTimeout(timer)
+      if (!el || !el.clientHeight || restoring.current) return
+      saveChatPlace(
+        b,
+        id,
+        near.current && !historic
+          ? undefined
+          : measureChat(el, items[items.length - 1].id, items.length, historic),
+      )
+    }
+    const schedule = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(checkpoint, 150)
+    }
+    el.addEventListener('scroll', schedule, { passive: true })
+    el.addEventListener('toggle', schedule, true)
+    window.addEventListener('pagehide', checkpoint)
+    window.addEventListener('ailab-before-quit', checkpoint)
+    schedule()
+    return () => {
+      el.removeEventListener('scroll', schedule)
+      el.removeEventListener('toggle', schedule, true)
+      window.removeEventListener('pagehide', checkpoint)
+      window.removeEventListener('ailab-before-quit', checkpoint)
+      checkpoint()
+    }
+  }, [page, historic, id])
   const source =
     historic && items.length === 1 && ['user', 'answer', 'archive'].includes(items[0].kind)
       ? items[0]
@@ -604,7 +693,7 @@ export default function Chat({
                 />
               ))
               return (
-                <div key={rows[0].id}>
+                <div key={rows[0].id} data-group={rows[0].id}>
                   {rows[0].kind !== 'guide' &&
                     (!i || fmtDate(rows[0].ts) !== fmtDate(groups[i - 1].rows[0].ts)) && (
                       <div className="day">{fmtDate(rows[0].ts)}</div>
@@ -613,7 +702,7 @@ export default function Chat({
                     <Opinions
                       rows={rows}
                       key={focus}
-                      focus={!!focus}
+                      focus={!!focus || openOnReturn.current.includes(rows[0].id)}
                       inspect={() => {
                         near.current = false
                       }}

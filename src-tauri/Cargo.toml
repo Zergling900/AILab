@@ -1,6 +1,6 @@
 [package]
 name = "ailab"
-version = "0.9.0"
+version = "0.9.1"
 license = "MIT"
 edition = "2021"
 description = "AILab personal research workstation"
