@@ -29,6 +29,7 @@ import { AppearanceHost } from './appearance'
 const ThemeStudio = lazy(() => import('./ThemeStudio'))
 const MemoryDialog = lazy(() => import('./Memory'))
 const ImportDialog = lazy(() => import('./ImportDialog'))
+const ClientSetup = lazy(() => import('./ClientSetup'))
 const Drawer = lazy(() => import('./Drawer'))
 const Special = lazy(() => import('./Special'))
 if (windows) document.documentElement.dataset.platform = 'windows'
@@ -42,6 +43,7 @@ function App() {
   const [error, setError] = useState('')
   const [notice, say] = useState('')
   const [preset, setPreset] = useState<{
+    member?: string
     s?: string
     note?: boolean
     file?: string
@@ -55,6 +57,7 @@ function App() {
   const active = useRef('')
   const timer = useRef<number>(0)
   const revision = useRef(0)
+  const welcomed = useRef(false)
   const changes = useRef(false)
   const flash = useCallback((s: string) => {
     say(s)
@@ -62,6 +65,9 @@ function App() {
     timer.current = window.setTimeout(() => say(''), 5200)
   }, [])
   const fail = useCallback((e: unknown) => flash(getError(e)), [flash])
+  const setupFinished = React.useEffectEvent(() => {
+    if (dialog?.type !== 'setup') flash('客户端操作已结束。可在「连接 AI」检查结果和登录状态。')
+  })
   const sync = useCallback(async () => {
     const gen = ++revision.current
     const state = await rpc<Boot>('bootstrap')
@@ -73,6 +79,10 @@ function App() {
     if (gen !== revision.current) return
     boot(state)
     topic(detail)
+    if (!welcomed.current && state.clientMode === 'ask') {
+      welcomed.current = true
+      modal((current) => current ?? { type: 'setup' })
+    }
     bump((n) => n + 1)
   }, [])
   const guard = useCallback((fn: () => void) => {
@@ -127,8 +137,9 @@ function App() {
       queued = window.setTimeout(() => void sync().catch(fail), 75)
     }
     const hooks = [
-      listenEngine(({ event }) => {
+      listenEngine(({ event, payload }) => {
         if (event === 'sync') refresh()
+        if (event === 'setup-activity' && payload.busy === false) setupFinished()
       }),
       listen<string>('engine-down', (e) => setError(e.payload)),
       listen('new-topic', () => modal((current) => current ?? { type: 'new' })),
@@ -324,7 +335,11 @@ function App() {
             </Suspense>
           </aside>
         )}
-        {dialog?.type === 'theme' ? (
+        {dialog?.type === 'setup' ? (
+          <Suspense fallback={null}>
+            <ClientSetup onUse={(member) => setPreset({ member, tick: Date.now() })} />
+          </Suspense>
+        ) : dialog?.type === 'theme' ? (
           <Suspense fallback={null}>
             <ThemeStudio incoming={dialog.incoming} />
           </Suspense>

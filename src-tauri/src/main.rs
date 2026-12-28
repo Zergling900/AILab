@@ -110,7 +110,51 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     )
 }
 
+// A missing WebView2 prevents the HTML onboarding dialog itself from opening.
+// Ask in a native dialog first. Only open Microsoft's site on explicit consent.
+fn windows_runtime_ready() -> bool {
+    use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
+    if tauri::webview_version().is_ok_and(|v| !v.trim().is_empty()) {
+        return true;
+    }
+    const URL: &str = "https://developer.microsoft.com/microsoft-edge/webview2/";
+    let choice = MessageDialog::new()
+        .set_title("AILab · 需要 Microsoft WebView2")
+        .set_level(MessageLevel::Warning)
+        .set_description(format!(
+            "无法检测到正常工作的 WebView2，暂时无法打开工作台。\n\n现在打开微软官方下载页吗？请选择 Evergreen Bootstrapper，安装完成后重新打开 AILab。\n\n{URL}"
+        ))
+        .set_buttons(MessageButtons::YesNo)
+        .show();
+    if choice == MessageDialogResult::Yes {
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            let explorer = std::path::PathBuf::from(root).join("explorer.exe");
+            if explorer.is_absolute() {
+                let _ = std::process::Command::new(explorer).arg(URL).spawn();
+            }
+        }
+    }
+    false
+}
+
+// A launch environment for the normal app must not redirect a preview into it.
+fn preview_root(app: &AppHandle) -> tauri::Result<Option<std::path::PathBuf>> {
+    if app.config().identifier != "io.github.zergling900.ailab3.preview" {
+        return Ok(None);
+    }
+    if let Some(path) = std::env::var_os("AILAB3_PREVIEW_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+    {
+        return Ok(Some(path));
+    }
+    Ok(Some(app.path().app_local_data_dir()?.join("Workspace")))
+}
+
 fn main() {
+    if cfg!(windows) && !windows_runtime_ready() {
+        return;
+    }
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder
@@ -144,10 +188,12 @@ fn main() {
             let handle = app.handle().clone();
             app.manage(Broker::new(&handle));
             // An isolated workbench must never read the normal profile's font files.
-            let root = std::env::var_os("AILAB3_HOME")
-                .filter(|p| !p.is_empty())
-                .map(std::path::PathBuf::from)
-                .filter(|p| p.is_absolute())
+            let root = preview_root(&handle)?
+                .or_else(|| {
+                    std::env::var_os("AILAB3_HOME")
+                        .map(std::path::PathBuf::from)
+                        .filter(|p| p.is_absolute())
+                })
                 .map(Ok)
                 .unwrap_or_else(|| app.path().app_local_data_dir())?;
             app.manage(typography::Fonts::new(&root, false));

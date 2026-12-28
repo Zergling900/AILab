@@ -19,6 +19,7 @@ struct State {
     failure: Option<String>,
     running: HashSet<String>,
     terminals: HashSet<String>,
+    setting_up: bool,
 }
 pub struct Broker {
     inner: Arc<Mutex<State>>,
@@ -81,6 +82,11 @@ fn engine(app: &AppHandle) -> std::io::Result<Child> {
     } else {
         Command::new(resources.join("engine/ailab-engine"))
     };
+    // A preview can be launched from Finder next to the normal app. Keep its
+    // DB separate, just as the CLI test environment and development build do.
+    if let Some(root) = crate::preview_root(app).map_err(std::io::Error::other)? {
+        cmd.env("AILAB3_HOME", root);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -153,6 +159,9 @@ impl Broker {
                         let _ = tx.send(result);
                     }
                 } else if let Some(kind) = msg["event"].as_str() {
+                    if kind == "setup-activity" {
+                        state.lock().unwrap().setting_up = msg["payload"]["busy"] == true;
+                    }
                     if let Some(t) = msg["payload"]["topic"].as_str() {
                         if kind == "sync" && msg["payload"]["complete"] == true {
                             state.lock().unwrap().running.remove(t);
@@ -169,6 +178,7 @@ impl Broker {
                 s.failure = Some(reason.clone());
                 s.running.clear();
                 s.terminals.clear();
+                s.setting_up = false;
                 std::mem::take(&mut s.pending)
             };
             for (_, tx) in pending {
@@ -180,7 +190,7 @@ impl Broker {
     }
     pub fn busy(&self) -> bool {
         let state = self.inner.lock().unwrap();
-        !state.running.is_empty() || !state.terminals.is_empty()
+        state.setting_up || !state.running.is_empty() || !state.terminals.is_empty()
     }
     pub async fn call(&self, method: String, params: Value) -> Answer {
         let id = self.next.fetch_add(1, Ordering::Relaxed);

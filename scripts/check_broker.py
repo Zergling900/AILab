@@ -108,6 +108,11 @@ def main(exe, rows):
         c = Client(exe, home)
         try:
             state = c.call("bootstrap")
+            expected = "on" if rows else "ask"
+            assert state["clientMode"] == c.call("setup.status")["mode"] == expected
+            if not rows:
+                assert not any(p["available"] for p in state["providers"].values())
+                assert c.call("setup.skip")["mode"] == "offline"
             version = json.loads((root / "package.json").read_text())["version"]
             assert c.call("about")["version"] == version
             assert json.loads((root / "src-tauri/tauri.conf.json").read_text())["version"] == version
@@ -179,6 +184,7 @@ def main(exe, rows):
         c = Client(exe, home)
         try:
             reboot = c.call("bootstrap")
+            assert reboot["clientMode"] == ("on" if rows else "offline")
             c.topic = reboot["topics"][0]["id"]
             assert reboot["plugins"] and "error" not in reboot["plugins"][0]
             assert c.call("knowledge.list", limit=49)[0]["id"] == key
@@ -190,7 +196,7 @@ def main(exe, rows):
             assert c.call("messages")["messages"][-1]["id"] == n
             assert c.call("file.read", path="case/test.xyz")["text"].startswith("2\n")
             print(
-                "PASS: exclusive writer, notes, query, evidence, memory, XYZ, extension, interactive PTY, reattach, restart"
+                "PASS: first launch, exclusive writer, notes, query, evidence, memory, XYZ, extension, interactive PTY, reattach, restart"
             )
         finally:
             c.close()

@@ -193,6 +193,7 @@ export interface Quota {
   data: Partial<Record<Provider, { pct: number; minutes?: number; reset?: number }[]>>
 }
 export interface Boot {
+  clientMode?: 'ask' | 'offline' | 'on'
   trajectory?: string | null
   topics: NodeInfo[]
   providers: Record<Provider, Profile>
@@ -217,6 +218,7 @@ export type Panel =
   | 'review'
   | 'search'
 export type Modal = (
+  | { type: 'setup' }
   | { type: 'theme'; incoming?: import('./appearance').Palette }
   | { type: 'import' }
   | { type: 'memory' }

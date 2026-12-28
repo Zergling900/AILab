@@ -115,6 +115,8 @@ python3 scripts/verify.py
 
 用 `pnpm tauri dev` 开发。发布前运行下面的完整构建。
 
+如需本地预览，运行 `bash scripts/build-macos.sh --preview`。产物为 `src-tauri/target/release/bundle/macos/AILab Preview.app`。它使用独立的应用标识，课题和字体默认在预览版应用数据目录内的 `Workspace`，忽略正式版的 `AILAB3_HOME`。合成测试可另设绝对路径 `AILAB3_PREVIEW_HOME`。系统已有的 AI 客户端和账号仍可使用。要验证首次启动而不下载或登录，请用新的临时工作区点「先记笔记」。[客户端维护说明](CLIENTS.md)列出了安全检查。
+
 ```sh
 source .local/venv/bin/activate
 python3 scripts/verify.py --package

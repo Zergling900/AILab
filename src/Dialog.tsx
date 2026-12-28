@@ -60,7 +60,7 @@ function ChangeView({ item }: { item: FullAction }) {
 export default function Dialog({
   value: v,
 }: {
-  value: Exclude<Modal, { type: 'import' | 'memory' | 'theme' }>
+  value: Exclude<Modal, { type: 'import' | 'memory' | 'theme' | 'setup' }>
 }) {
   const { b, t, tid, call, modal, change, go, toast, open } = useLab()
   const [name, setName] = useState(v.type === 'edit' && (!v.target || v.target === tid) ? t.title : '')
@@ -288,7 +288,7 @@ export default function Dialog({
           )}
           {v.type === 'review' && (action ? <ChangeView item={action} /> : !error && <Loading />)}
           {v.type === 'quit' && (
-            <p>尚有模型或终端在工作。退出将停止当前进程。想继续运行时，请只关闭窗口。</p>
+            <p>仍有讨论、终端或客户端设置正在进行。退出会中断操作。要继续运行，请只关闭窗口。</p>
           )}
           {(v.type === 'pay' || v.type === 'confirm') && <p>{v.body}</p>}
           {busy && <Loading />}

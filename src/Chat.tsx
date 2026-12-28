@@ -437,10 +437,17 @@ export default function Chat({
   jump,
 }: {
   version: number
-  preset?: { s?: string; note?: boolean; file?: string; tick: number }
+  preset?: {
+    member?: string
+    s?: string
+    note?: boolean
+    file?: string
+    tick: number
+  }
   jump?: { id: number; at: number }
 }) {
-  const { t, job, fail, call, modal, toast, draft } = useLab()
+  const { b, t, job, fail, call, modal, toast, draft } = useLab()
+  const [writingNote, setWritingNote] = useState(false)
   const [page, put] = useState<Page>()
   const [selected, choose] = useState<number[]>([])
   const [historic, history] = useState(false)
@@ -534,6 +541,10 @@ export default function Chat({
       : undefined
   const groups = groupReplies(items)
   const empty = !!page && !items.length && !job && !historic
+  const localOnly =
+    b.clientMode === 'offline' ||
+    (b.clientMode === 'on' &&
+      !t.members.some((m) => m.enabled && b.providers[m.provider]?.available))
   function select(n: number) {
     choose((a) => (a.includes(n) ? a.filter((i) => i !== n) : a.length < 100 ? [...a, n] : a))
   }
@@ -543,8 +554,17 @@ export default function Chat({
       {empty ? (
         <div className="welcome">
           <Wave />
-          <h1>{t.focus ? t.title : '想让我做什么？'}</h1>
-          <p>{t.focus || '直接交代目标就好。想听不同意见时，在开头 @ 多位成员。'}</p>
+          <h1>{t.focus ? t.title : writingNote ? '先记下你的想法' : '想让我做什么？'}</h1>
+          <p>
+            {t.focus ||
+              (writingNote
+                ? localOnly
+                  ? '笔记保存在这台电脑上。需要对话时，点下方的「连接 AI」。'
+                  : '笔记保存在这台电脑上。点左下角的「笔记」可切换到已连接的成员。'
+                : localOnly
+                  ? '点下方的「连接 AI」配置客户端，或者在左下角选择「仅记笔记」。'
+                  : '直接交代目标就好。想听不同意见时，在开头 @ 多位成员。')}
+          </p>
         </div>
       ) : (
         <div
@@ -659,7 +679,7 @@ export default function Chat({
           </div>
         )
       )}
-      <Composer preset={preset} sent={latest} />
+      <Composer preset={preset} sent={latest} onNote={setWritingNote} />
     </section>
   )
 }

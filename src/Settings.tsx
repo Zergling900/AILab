@@ -2,10 +2,32 @@ import { FontButton } from './FontPicker'
 import { fileManager, windows } from './desktop'
 import { useEffect, useState } from 'react'
 import { version as appVersion } from '../package.json'
-import { ChevronRight, FolderOpen, RefreshCw, Plus, RotateCcw, Import, Gauge } from 'lucide-react'
+import {
+  ChevronRight,
+  FolderOpen,
+  RefreshCw,
+  Plus,
+  RotateCcw,
+  Import,
+  Gauge,
+  Unplug,
+} from 'lucide-react'
 import { fmtTime, fmtDate, type Member, type Provider, number, useLab, requestQuit } from './api'
 import { Badge, Blank, IconButton, Toggle } from './bits'
 import { useSurface } from './appearance'
+
+function ConnectClients() {
+  const { modal } = useLab()
+  return (
+    <button className="list-btn" onClick={() => modal({ type: 'setup' })}>
+      <Unplug size={16} />
+      连接 AI
+      <div className="fill" />
+      <small>检测、安装与登录</small>
+      <ChevronRight size={15} />
+    </button>
+  )
+}
 
 export function Members() {
   const { t, b, change, call, toast, fail, sync, modal, open } = useLab()
@@ -161,6 +183,7 @@ export function Members() {
     )
   return (
     <>
+      <ConnectClients />
       <div className="subhead">
         本课题 · {t.members.filter((m) => m.enabled).length} 位启用
         <div className="fill" />
@@ -203,7 +226,7 @@ export function Members() {
       <small className="note">
         “已检测”仅表示客户端已安装。GPT 使用 Codex，Claude 使用 Claude Code，Gemini 使用
         Antigravity。请在各自的官方客户端登录。
-        {windows && '安装后请完全退出并重开工作台。初次使用时可先在“仅记笔记”中试写。'}
+        {windows && '如在外部安装后未检测到，请完全退出并重开工作台。'}
       </small>
       <button className="list-btn" onClick={() => open('usage')}>
         <Gauge size={16} />
@@ -415,6 +438,7 @@ export function General() {
         <ChevronRight size={16} />
       </button>
       <FontButton />
+      <ConnectClients />
       <div className="subhead">上下文</div>
       <button className="list-btn" onClick={() => modal({ type: 'memory' })}>
         个人说明

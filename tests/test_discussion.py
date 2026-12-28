@@ -41,6 +41,7 @@ class Discussion(unittest.TestCase):
 
         self.app = App(temp.name, lambda event, p: self.events.append((event, p)), invoke)
         self.addCleanup(self.app.close)
+        self.app.call("refresh")  # opt in before sending to the scripted clients
         self.d = self.app.db
         self.t = self.d.tree()[0]["id"]
         self.people = {m["provider"]: m for m in self.d.members(self.t)}

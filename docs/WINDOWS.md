@@ -13,13 +13,15 @@
 
 如果 Windows 报告未知发布者，本试用包没有代码签名。先核对文件来源和 SHA-256，遇到安全软件拦截或单位策略限制请暂停，联系发送者或管理员。无需关闭 Defender、SmartScreen 或其他系统保护。
 
-Windows 11 通常已有 WebView2。若提示缺失，请从 [微软官方网站](https://developer.microsoft.com/microsoft-edge/webview2/) 安装 Evergreen WebView2 Runtime，或联系管理员。WebView2Loader.dll 和完整运行时是两个不同的组件。
+Windows 11 通常已有 WebView2。若应用启动前提示缺失，可以确认打开[微软官方网站](https://developer.microsoft.com/microsoft-edge/webview2/)，选择 Evergreen Bootstrapper 安装 WebView2 Runtime，完成后重开 AILab。单位管理的电脑可联系管理员。WebView2Loader.dll 和完整运行时是两个不同的组件。
 
 ### 如何核对文件
 
 右键收到的 EXE 或 ZIP，选「复制文件地址」或「复制为路径」。在开始菜单打开 PowerShell，先输入 `Get-FileHash -Algorithm SHA256 `，注意最后有一个空格，再粘贴带引号的地址并回车。将 Hash 一栏的 64 位字符与对应 .sha256 文件前 64 位逐一核对，忽略大小写。安装版对应 -setup.sha256，免安装版对应 -x64.sha256。校验一致说明文件内容相符，还需确认来源可信。
 
 ## 2. 第一次使用，先不花额度
+
+欢迎窗口中可以点「先记笔记」，下次打开不会再问。要马上连 AI，点「检测本机」，直接看下一节。两项操作都不会发送问题。
 
 1. 按 Ctrl+N，新建课题「我的第一次试用」。
 2. 点输入框左下角的成员选择器，选「仅记笔记」。输入「第一次记录，样本 A 的读数是 7.30。」并按回车。
@@ -28,14 +30,17 @@ Windows 11 通常已有 WebView2。若提示缺失，请从 [微软官方网站]
 
 ## 3. 只接一个 AI 就够
 
-这些通道彼此独立，按自己拥有的账号选择一项即可。网页登录状态不会自动变成命令行登录。只在 WSL 内安装的程序不能被这个 Windows 桌面版直接调用。
+1. 在欢迎窗口点「检测本机」。跳过后可点输入框下方的「连接 AI」，也可以从「工作台设置 → 连接 AI」进入。
+2. 根据已有的账号勾选一项。用 ChatGPT 就选 Codex CLI，用 Claude 选 Claude Code，用 Gemini 选 Antigravity CLI。点「下载并安装」前先核对总大小。显示「已安装」的直接跳到下一步。
+3. 点对应行的「检查登录」。若显示「未确认登录」，点「去登录」，在打开的官方页面授权，回到 AILab。浏览器原有的登录和工具的登录可能不同。
+4. 显示「已登录」后，点「开始对话」。先看看输入框左下角的成员名。已有笔记草稿时，先保存草稿，再手动切换。真正发送消息才会调用模型。
 
-- GPT 使用 [Codex CLI](https://developers.openai.com/codex/cli/)。按官方 Windows 步骤安装，在 Windows 终端输入 `codex`，用自己的账号登录。
-- Claude 使用 [Claude Code](https://code.claude.com/docs/en/quickstart)。按官网安装，打开新的终端输入 `claude` 完成登录。
-- Gemini 使用 [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)。确认 Windows 中可以直接运行 `agy` 并已登录。只装旧版 Gemini CLI 不会被识别为 agy。
+内置安装只写入当前用户的 `%LOCALAPPDATA%\AILab Clients`，不需要在终端输入命令。应用可以直接识别刚安装的工具。下载失败时，可点击对应行右侧的官方指南，自行安装后「重新检测」。若环境变量有变动，从托盘或工作台设置完全退出再重开。仅在 WSL 内安装的工具不能直接使用。
+
+- 手动安装请参考 [Codex CLI](https://developers.openai.com/codex/cli/)、[Claude Code](https://code.claude.com/docs/en/setup) 和 [Antigravity CLI](https://antigravity.google/docs/install/?tab=cli)。Gemini 使用 `agy`，不是旧版 `gemini` 命令。
 - DeepSeek 使用 [独立计费的 API](https://api-docs.deepseek.com/zh-cn/)，默认停用。只在确实需要时，为当前 Windows 用户设置环境变量 `DEEPSEEK_API_KEY`，重开程序并在成员面板启用。不要在聊天中粘贴密钥。共享电脑建议跳过此项。
 
-安装或登录后，从托盘或工作台设置完全退出再重开。点右上角「成员与模型」→「重新检测客户端」。看到「已检测」后，点成员名，把型号和强度选成该账号实际可用的值。检测到程序只表示能找到它。首次发送前请再次检查成员名称，发出消息后会消耗对应账号的额度。
+点右上角「成员与模型」中的成员名，可以把型号和强度选成该账号实际可用的值。「已检测」只说明找到了工具。「已登录」只说明客户端报告已登录。订阅权限和剩余额度仍由厂商决定。
 
 第一次只选一位，退出「仅记笔记」，试发「请只回答“已收到”。」收到答复后再邀请第二位。比如在消息开头输入 `@GPT @Claude`，接着写「请指出下面这个结论缺什么证据」。名称必须与当前课题中的成员名相同。只有一位可用时完全可以单独使用。
 
@@ -51,7 +56,7 @@ Windows 11 通常已有 WebView2。若提示缺失，请从 [微软官方网站]
 - 没有窗口。先在系统托盘找「打开工作台」。其次确认已经全部提取、文件齐全、电脑为 x64、WebView2 可用。
 - 提示研究引擎无法启动。确认 engine 目录紧挨着 AILab.exe，未单独移动程序。完整解压到短路径重试。请勿从 DLL 下载网站拼凑依赖。
 - 提示已有实例。先从原窗口或托盘真正退出，再尝试。不要删除锁文件或数据库。
-- 成员未检测。Win+R 输入 `cmd`，执行 `where.exe codex`、`where.exe claude` 或 `where.exe agy`。结果为空时先检查对应客户端的安装。只需检查自己选的那一家。
+- 成员未检测。先打开「连接 AI」点「重新检测」，只检查自己选的那一家。内置下载不会改系统 PATH，在命令行找不到它是正常的。若曾手动指定客户端路径，请确认该路径仍有效。
 - 已检测却没有回复。确认官方客户端本身已登录、该型号可用、订阅未超限。没有可读取的 CodexBar 时，把「订阅用量保护」保持为 0，可另设每日调用次数。不要因为失败就把相同资料发给其他厂商。
 - PDF 没有文字。扫描页需要先做 OCR。公开聊天分享页如果需要登录、重定向或运行脚本，优先用复制文字或导出文件导入。
 - 还没解决。只反馈 Windows 版本、AILab 版本、出现问题前的操作及去掉个人信息后的错误文字。不要提供数据库、API 密钥、完整聊天或账号截图。

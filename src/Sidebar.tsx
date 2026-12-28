@@ -283,6 +283,9 @@ export default function Sidebar() {
       <div className="brand" data-tauri-drag-region>
         <Mark width={33} />
         <b>AILab</b>
+        {import.meta.env.VITE_AILAB_PREVIEW === '1' && (
+          <small title="使用独立预览工作区，登录仍使用本机账号">预览版</small>
+        )}
         <div className="fill" data-tauri-drag-region />
         <IconButton label={'新建课题 ' + shortcut('N')} onClick={() => modal({ type: 'new' })}>
           <Plus />

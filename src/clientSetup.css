@@ -1,0 +1,200 @@
+dialog.client-dialog {
+  width: min(565px, 90vw);
+}
+.client-dialog.intro {
+  width: min(510px, 90vw);
+}
+.client-wrap {
+  display: flex;
+  flex-direction: column;
+  max-height: 87vh;
+}
+.client-dialog header {
+  padding: 21px 24px 16px;
+}
+.client-dialog header h2 {
+  font-size: 18px;
+}
+.client-dialog header small,
+.client-dialog .client-refresh,
+.client-line small,
+.client-state,
+.client-api {
+  font-size: 12px;
+  color: var(--muted);
+}
+.client-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 25px 2px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.client-body h3 {
+  font-size: 21px;
+  line-height: 1.5;
+  margin: 6px 0 7px;
+  letter-spacing: 0.2px;
+}
+.client-body #client-explain {
+  color: var(--muted);
+}
+.client-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: linear-gradient(125deg, var(--wash), var(--tint));
+  border: 1px solid var(--stroke);
+  border-radius: calc(var(--corner) + 5px);
+  padding: 18px 3px;
+  margin: 20px 0 17px;
+}
+.client-choices > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.client-choices > span + span {
+  border-left: 1px solid var(--outline);
+}
+.client-choices .badge {
+  background: var(--surface);
+  margin-bottom: 6px;
+  width: 36px;
+  height: 36px;
+  box-shadow: var(--shade);
+}
+.client-choices small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.client-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.client-help svg {
+  color: var(--ok);
+  margin-top: 1px;
+}
+.client-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--outline);
+  border-radius: calc(var(--corner) + 3px);
+  overflow: hidden;
+}
+.client-list li {
+  padding: 0 10px 0 14px;
+}
+.client-list li + li {
+  border-top: 1px solid var(--stroke);
+}
+.client-list li.chosen {
+  background: var(--tint);
+}
+.client-line,
+.client-line label,
+.client-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.client-line label {
+  flex: 1 1 auto;
+  padding: 12px 0;
+  min-width: 0;
+}
+.client-line label:has(input:not(:disabled)) {
+  cursor: pointer;
+}
+.client-line label > span:nth-last-child(1) {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.client-line input[type='checkbox'] {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  padding: 0;
+  margin: 0 2px 0 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.client-line input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.client-state {
+  gap: 4px;
+  white-space: nowrap;
+}
+.client-line .ok {
+  color: var(--ok);
+}
+.client-line .client-size {
+  min-width: 71px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.client-line .client-action {
+  padding: 5px 9px;
+  color: var(--blue);
+  border: 1px solid var(--outline);
+  font-size: 12px;
+  font-weight: 530;
+  white-space: nowrap;
+  gap: 4px;
+}
+.client-list progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: -4px 0 11px;
+  accent-color: var(--accent);
+}
+.client-api {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.client-api summary {
+  cursor: pointer;
+}
+.client-api[open] summary {
+  margin-bottom: 5px;
+}
+.client-error {
+  color: var(--danger);
+  font-size: 13px;
+  padding: 4px 0 8px;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.client-dialog footer {
+  padding: 20px 25px 23px;
+}
+.client-dialog .client-refresh {
+  font-size: 13px;
+  padding: 7px;
+  margin-left: -7px;
+}
+@media (max-height: 670px) {
+  .client-dialog header {
+    padding-block: 14px 10px;
+  }
+  .client-line label {
+    padding-block: 9px;
+  }
+  .client-dialog footer {
+    padding-block: 12px 16px;
+  }
+}

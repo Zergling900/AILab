@@ -140,6 +140,8 @@ class Distribution(unittest.TestCase):
         self.assertNotIn("terminal", pack.MODULES)
         self.assertIn("win_terminal", pack.MODULES)
         self.assertIn("host", pack.MODULES)
+        self.assertIn("client_setup", pack.MODULES)
+        self.assertIn("client_packages", pack.MODULES)
         self.assertEqual(len(set(pack.MODULES)), len(pack.MODULES))
         with patch.object(pack, "ROOT", self.root), patch.object(pack, "MODULES", ["app"]):
             src = self.root / "engine"
@@ -170,6 +172,9 @@ class Distribution(unittest.TestCase):
 
     def test_platform_guides_and_example_allowlist(self):
         mac = guide.render("macos")
+        for manual in (mac, guide.render()):
+            for label in ("检测本机", "下载并安装", "检查登录", "连接 AI", "先记笔记"):
+                self.assertIn(label, manual)
         self.assertIn("macos-arm64", mac)
         self.assertIn("⌘F", mac)
         self.assertNotIn("windows-x64-setup.exe", mac)

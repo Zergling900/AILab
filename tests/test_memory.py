@@ -34,6 +34,7 @@ class MemoryTest(unittest.TestCase):
 
     def open(self):
         self.app = App(self.root, invoke=self.invoke)
+        self.app.call("refresh")  # opt in before sending to the scripted clients
         self.d = self.app.db
 
     def tearDown(self):

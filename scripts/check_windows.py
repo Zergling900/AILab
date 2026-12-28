@@ -80,7 +80,11 @@ home = host.data_home()
 lab = app.App(home)
 try:
     assert lab.call("about")["version"] == sys.argv[2]
-    topics = lab.call("bootstrap")["topics"]
+    first = lab.call("bootstrap")
+    assert first["clientMode"] == "ask" and not any(p["available"] for p in first["providers"].values())
+    assert lab.call("setup.status")["mode"] == "ask"
+    assert lab.call("setup.skip")["mode"] == "offline"
+    topics = first["topics"]
     assert len(topics) == 1 and not lab.call("usage")
     params = {"topic": topics[0]["id"]}
     assert lab.call("topic", params)["count"] == 0
@@ -94,6 +98,7 @@ finally:
     lab.close()
 lab = app.App(home)
 try:
+    assert lab.call("bootstrap")["clientMode"] == "offline"
     assert lab.call("file.read", params)["text"] == "七点三"
     assert lab.call("messages", params)["messages"][-1]["body"] == "测试笔记 ΔE"
     assert not lab.call("usage")
@@ -108,7 +113,7 @@ finally:
         env=isolated_env(temp),
     )
     print(
-        "PASS: extracted bytecode, PDF, plugin, Unicode, file, restart, no calls. "
+        "PASS: extracted bytecode, setup, PDF, plugin, Unicode, file, restart, no calls. "
         "Host CPython only. No Windows process was run."
     )
 

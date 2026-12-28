@@ -29,7 +29,9 @@
 | 终端 | Windows 自带 cmd 或 Mac 用户 shell | Windows 使用 ConPTY，Mac 使用 PTY。人类用户操作，具有当前系统用户权限。 |
 | 主题互通 | Adatom 的 `adatom.theme.v1` 文件 | 导入本地文件即可，不要求对方安装 Adatom。 |
 
-第三方 CLI 的模型目录、命令行参数和订阅可用性由服务提供方决定。不要把客户端登录目录复制进仓库。发现客户端后还需完成登录，选择自己能使用的型号并做一次小额验证。Windows 在原生环境寻找 .exe 及已知 npm 入口，后者需要 node.exe。不会启动 WSL，也不把提示词交给任意 .cmd 脚本。完整参数见 [providers.py](../engine/ailab3/providers.py)。
+[连接向导](CLIENTS.md)可选下载三个官方客户端。安装包只含下载清单和校验值，不含这些客户端。内置安装使用原生文件，不依赖本机 Node.js、npm 或 Rust。版本、来源和更新检查见[下载清单](../engine/ailab3/client_packages.py)。
+
+第三方 CLI 的模型目录、命令行参数和订阅可用性由服务提供方决定。不要把客户端登录目录复制进仓库。发现客户端后还需完成登录，选择自己能使用的型号。Windows 在原生环境寻找 .exe 及已知 npm 入口，后者需要 node.exe。不会启动 WSL，也不把提示词交给任意 .cmd 脚本。完整参数见 [providers.py](../engine/ailab3/providers.py)。
 
 ## 3. 开发机需要准备什么
 

@@ -12,7 +12,7 @@ import threading
 import time
 import tomllib
 from pathlib import Path
-from . import host
+from . import client_packages, host
 
 DEFAULTS = {
     "gpt": ("GPT", "gpt-6.1-terra", "low"),
@@ -29,8 +29,10 @@ MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,99}")
 def windows_cli(name, override):
     # Never pass a prompt (especially agy's -p value) through a shell launcher.
     # Resolve known npm shims to the installed JS entry point instead of parsing .cmd.
-    roots = [HOME / ".local/bin", HOME / ".antigravity/bin"]
-    for variable, suffix in (("APPDATA", "npm"), ("LOCALAPPDATA", "Microsoft/WinGet/Links")):
+    roots = [HOME / ".local/bin", HOME / ".antigravity/bin", HOME / ".codex/bin"]
+    for variable, suffix in (
+        ("APPDATA", "npm"), ("LOCALAPPDATA", "Microsoft/WinGet/Links"), ("LOCALAPPDATA", "agy/bin")
+    ):
         if os.getenv(variable):
             roots.append(Path(os.environ[variable]) / suffix)
     candidates = ([override] if override else [
@@ -61,7 +63,9 @@ def executable(key):
         return ""
     name = {"gpt": "codex", "claude": "claude", "gemini": "agy"}[key]
     if host.WINDOWS:
-        return windows_cli(name, os.getenv("AILAB3_" + name.upper()))
+        override = os.getenv("AILAB3_" + name.upper())
+        native = windows_cli(name, override)
+        return native if native or override else client_packages.installed(key)
     options = [os.getenv("AILAB3_" + name.upper()), shutil.which(name)]
     if key == "gpt":
         rel = "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
@@ -69,6 +73,7 @@ def executable(key):
             "/Applications/" + rel,
             HOME / "Applications" / rel,
             "/Applications/Codex.app/Contents/Resources/codex",
+            HOME / ".codex/bin/codex",
         ]
     if key == "claude":
         versions = (HOME / "Library/Application Support/Claude/claude-code").glob(
@@ -86,7 +91,7 @@ def executable(key):
             HOME / "Desktop/AILab3/.local/antigravity/agy",
         ]
     options += [Path(p) / name for p in (HOME / ".local/bin", "/opt/homebrew/bin", "/usr/local/bin")]
-    return next(
+    native = next(
         (
             str(p)
             for p in options
@@ -94,13 +99,14 @@ def executable(key):
         ),
         "",
     )
+    return native or client_packages.installed(key)
 
 
-def providers():
+def providers(*, detect=True):
     result = {}
     for key, (name, model, effort) in DEFAULTS.items():
         models = [model]
-        if key == "gpt":
+        if key == "gpt" and detect:
             try:
                 entries = json.loads((HOME / ".codex/models_cache.json").read_text())["models"]
                 models.extend(
@@ -120,7 +126,7 @@ def providers():
                 "gemini-4-carbon-medium",
                 "gemini-4-carbon-high",
             ]
-        ok = (
+        ok = detect and (
             bool(os.getenv("DEEPSEEK_API_KEY") or (not host.WINDOWS and DS_KEY.is_file()))
             if key == "deepseek"
             else bool(executable(key))
@@ -465,16 +471,7 @@ def stop_process(p):
             pass
 
 
-def invoke(
-    member, prompt, room, cancel, progress=lambda _: None, timeout=260, session=None, retain=False
-):
-    provider, model, effort = member["provider"], member["model"], member["effort"]
-    validate(provider, model, effort)
-    if cancel.is_set():
-        raise InterruptedError("已停止")
-    if provider == "deepseek":
-        return deepseek(model, prompt, cancel, progress)
-    cmd, stdin = command(provider, model, effort, prompt, session, retain)
+def native_command(cmd):
     if host.WINDOWS:
         if cmd[0].lower().endswith(".js"):
             node = shutil.which("node.exe")
@@ -483,10 +480,14 @@ def invoke(
             cmd.insert(0, node)
         if len(subprocess.list2cmdline(cmd).encode("utf-16-le")) >= 65534:
             raise ValueError("本轮内容超过 Windows 客户端命令行长度，请减少附件或缩短历史。")
+    return cmd
+
+
+def client_environment():
     env = {
         k: v
         for k, v in os.environ.items()
-        if k
+        if k.upper()
         not in {
             "ANTHROPIC_API_KEY",
             "ANTHROPIC_AUTH_TOKEN",
@@ -512,6 +513,21 @@ def invoke(
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         }
     )
+    return env
+
+
+def invoke(
+    member, prompt, room, cancel, progress=lambda _: None, timeout=260, session=None, retain=False
+):
+    provider, model, effort = member["provider"], member["model"], member["effort"]
+    validate(provider, model, effort)
+    if cancel.is_set():
+        raise InterruptedError("已停止")
+    if provider == "deepseek":
+        return deepseek(model, prompt, cancel, progress)
+    cmd, stdin = command(provider, model, effort, prompt, session, retain)
+    cmd = native_command(cmd)
+    env = client_environment()
     p = subprocess.Popen(
         cmd,
         cwd=room,

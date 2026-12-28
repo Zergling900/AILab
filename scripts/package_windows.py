@@ -36,6 +36,8 @@ MODULES = [
     "__init__",
     "app",
     "chat",
+    "client_packages",
+    "client_setup",
     "host",
     "import_files",
     "intake",

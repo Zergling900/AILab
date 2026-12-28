@@ -13,6 +13,7 @@ if os.name == "nt":
 else:
     from .terminal import Terms
 from .chat import Chat
+from .client_setup import ClientSetup
 from .quota import Quota
 
 
@@ -23,11 +24,12 @@ class App:
         self.quota = Quota()
         self.chat = Chat(self.db, self.quota, self.publish, invoke)
         self.terms = Terms(publish)
-        self.profiles = providers.providers()
+        self.clients = ClientSetup(self.db, self.publish)
         self.legacy_lock = threading.Lock()
         self.intake = intake.Intake(self.db)
 
     def close(self):
+        self.clients.close()
         self.terms.close()
         self.chat.close()
         self.db.close()
@@ -40,7 +42,8 @@ class App:
             return dict(
                 topics=d.tree(),
                 settings=d.settings(),
-                providers=self.profiles,
+                clientMode=self.clients.mode,
+                providers=self.clients.profiles,
                 busy=self.chat.status(),
                 usage=d.usage(),
                 quota=self.quota.snapshot(),
@@ -49,8 +52,9 @@ class App:
                 dataDir=str(d.base),
             )
         if method == "refresh":
-            self.profiles = providers.providers()
-            return self.profiles
+            return self.clients.refresh()
+        if method.startswith("setup."):
+            return self.clients.call(method, p)
         if method == "memory.profile":
             return memory.profile(d)
         if method == "memory.profile.save":
@@ -140,6 +144,8 @@ class App:
         if method == "full":
             return d.visible(t, p["id"])
         if method == "send":
+            if self.clients.mode != "on" and p.get("note") is not True:
+                raise ValueError("当前仅记笔记，请先在「连接 AI」中检测客户端。")
             return self.chat.send(
                 t,
                 p["body"],

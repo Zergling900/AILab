@@ -16,8 +16,15 @@ import { useLab, type Member } from './api'
 import { Badge, IconButton, Toggle } from './bits'
 
 type Props = {
-  preset?: { s?: string; file?: string; note?: boolean; tick: number }
+  preset?: {
+    member?: string
+    s?: string
+    file?: string
+    note?: boolean
+    tick: number
+  }
   sent: () => void
+  onNote?: (value: boolean) => void
 }
 
 function address(text: string, members: Member[]) {
@@ -43,10 +50,11 @@ function address(text: string, members: Member[]) {
   return { tokens, unknown: false }
 }
 
-export default function Composer({ preset, sent }: Props) {
+export default function Composer({ preset, sent, onNote }: Props) {
   const { b, t, job, open, modal, toast, fail, call, sync } = useLab()
   const k = 'draft-' + t.id
   const candidates = t.members.filter((m) => m.enabled && b.providers[m.provider]?.available)
+  const localOnly = b.clientMode === 'offline' || (b.clientMode === 'on' && !candidates.length)
   const [ids, select] = useState<string[]>(() => {
     const current = localStorage.getItem('recipient-' + t.id)
     // Never redirect a follow-up to another provider just because a client went offline.
@@ -63,6 +71,18 @@ export default function Composer({ preset, sent }: Props) {
   const area = useRef<HTMLTextAreaElement>(null)
   const locked = useRef(false)
   const composing = useRef(false)
+  useEffect(() => onNote?.(note), [note, onNote])
+  useEffect(() => {
+    // A queued question must never turn into a local note, or vice versa, on rescan.
+    if (
+      localOnly &&
+      !ids.length &&
+      !text &&
+      !files.length &&
+      !localStorage.getItem('recipient-' + t.id)
+    )
+      notes(true)
+  }, [localOnly, ids.length, files.length, text, t.id])
   const { tokens, unknown } = address(text, t.members)
   const enabled = t.members.filter((m) => m.enabled)
   const named = tokens.flatMap((token) => {
@@ -93,7 +113,17 @@ export default function Composer({ preset, sent }: Props) {
           : '选择成员'
   useEffect(() => {
     if (!preset) return
-    if (preset.file) {
+    if (preset.member) {
+      if (text.trim() || files.length) {
+        toast('已保留当前草稿和收件人，请在输入框左下角手动选择成员。')
+        return
+      }
+      if (!candidates.some((m) => m.id === preset.member)) return
+      select([preset.member])
+      allow('')
+      notes(false)
+      localStorage.setItem('recipient-' + t.id, preset.member)
+    } else if (preset.file) {
       if (note) {
         toast('笔记仅保存在本机。要发送附件，请先切换到对话。')
         return
@@ -189,7 +219,7 @@ export default function Composer({ preset, sent }: Props) {
       } catch {
         toast('消息已发送，当前设备无法记住这次选择。')
       }
-      if (note) notes(false)
+      if (note && !localOnly) notes(false)
       await sync()
       sent()
     } catch (e) {
@@ -267,6 +297,11 @@ export default function Composer({ preset, sent }: Props) {
             <span className="recipient-name">{label}</span>
             <ChevronDown size={13} />
           </button>
+          {localOnly && (
+            <button className="text-link" onClick={() => modal({ type: 'setup' })}>
+              连接 AI
+            </button>
+          )}
           <IconButton label="附上课题文本" disabled={note} onClick={() => open('files')}>
             <Paperclip />
           </IconButton>
@@ -331,7 +366,7 @@ export default function Composer({ preset, sent }: Props) {
                     本次发给
                     <span className="fill" />
                     <button
-                      disabled={!!tokens.length && !note}
+                      disabled={localOnly || (!!tokens.length && !note)}
                       onClick={() => {
                         select(candidates.filter((m) => m.provider !== 'deepseek').map((m) => m.id))
                         notes(false)
@@ -361,6 +396,16 @@ export default function Composer({ preset, sent }: Props) {
                       </button>
                     ))}
                   <hr />
+                  {!localOnly && (
+                    <button
+                      onClick={() => {
+                        show('')
+                        modal({ type: 'setup' })
+                      }}
+                    >
+                      连接 AI
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       notes(true)
