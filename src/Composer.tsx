@@ -142,6 +142,7 @@ export default function Composer({ preset, sent, onNote }: Props) {
       else localStorage.removeItem('local-' + k)
       localStorage.setItem(k, text)
     } catch {
+      window.dispatchEvent(new Event('draft-storage-failed'))
       toast('草稿暂时无法保留，请留意保存。')
     }
     const a = area.current

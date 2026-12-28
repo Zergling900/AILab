@@ -1,6 +1,6 @@
 [package]
 name = "ailab"
-version = "0.8.1"
+version = "0.9.0"
 license = "MIT"
 edition = "2021"
 description = "AILab personal research workstation"
@@ -8,6 +8,7 @@ description = "AILab personal research workstation"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 [dependencies]
+notify = { version = "8.2", default-features = false, features = ["macos_kqueue"] }
 fontdb = { version = "0.23", default-features = false, features = ["fs"] }
 ttf-parser = "0.25"
 sha2 = "0.11"

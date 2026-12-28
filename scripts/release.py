@@ -1,4 +1,4 @@
-"""Private GitHub Releases. No secrets or write permission in either native build."""
+"""Tagged AILab desktop releases. No secrets or write permission in either native build."""
 
 from __future__ import annotations
 
@@ -46,10 +46,19 @@ def validate_ref(ref):
     )
 
 
-def private_main_commit():
+def release_commit():
     validate_ref(os.environ["GITHUB_REF"])
     repo = api("")
-    require(repo["private"] and repo["visibility"] == "private", "Private releases only")
+    require(
+        os.environ.get("GITHUB_EVENT_NAME") == "push"
+        and os.environ.get("GITHUB_REPOSITORY") == "Zergling900/AILab"
+        and repo.get("full_name") == "Zergling900/AILab"
+        and str(repo.get("id")) == "1511748445"
+        and repo.get("fork") is False
+        and repo.get("private") is False
+        and repo.get("visibility") == "public",
+        "Unexpected release repository or visibility",
+    )
     head = command("git", "rev-parse", "HEAD")
     require(head == api("/commits/" + TAG)["sha"], "Tag and checkout differ")
     command("git", "merge-base", "--is-ancestor", "HEAD", "refs/remotes/origin/main")
@@ -101,7 +110,7 @@ def checked_assets(root):
 
 def notes(head, assets):
     lines = [
-        "修正 0.8.0 侧栏标题残留的数字 3。原 AILab3 工作区可以继续使用，升级前请保存草稿并退出原应用。",
+        "新增首次连接向导，按需安装或登录 AI 客户端。关闭后保留工作台，左键返回，右键退出。再次启动会唤醒原窗口，设置中可检查更新。",
         "",
         "## 下载与安装",
         "",
@@ -176,7 +185,7 @@ def publish(head, assets):
         received = {p.name: sha(p) for p in Path(tmp).iterdir()}
         require(received == {k: sha(p) for k, p in assets.items()}, "Upload verification failed")
     if release["draft"]:
-        require(private_main_commit() == head, "Release commit changed")
+        require(release_commit() == head, "Release commit changed")
         command("gh", "release", "edit", TAG, "--draft=false", "--verify-tag")
     published = api("/releases/tags/" + TAG)
     require(
@@ -197,10 +206,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("prepare", "publish"))
     args = parser.parse_args()
-    head = private_main_commit()
+    head = release_commit()
     if args.mode == "prepare":
         found = tested_run(head)
-        print("Use verified main run " + found if found else "Build both packages from the tag")
+        require(found, "Complete the desktop tests on this exact main commit before releasing")
+        print("Use verified main run " + found)
         with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as f:
             print("tested_run=" + found, file=f)
     else:

@@ -81,6 +81,7 @@ export function Files({ dirty }: { dirty: (v: boolean) => void }) {
         conflict(false)
       }
     } catch {
+      window.dispatchEvent(new Event('draft-storage-failed'))
       toast('草稿存储已满，请立即保存。')
     }
   }

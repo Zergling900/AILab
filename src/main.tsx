@@ -1,8 +1,10 @@
+import { UpdateNotice } from "./Updates";
 import { restoreFonts } from './typography'
 import { shortcut, windows } from './desktop'
 import React, { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { listen } from '@tauri-apps/api/event'
+import { invoke } from '@tauri-apps/api/core'
 import { ChartNoAxesGantt, CheckCheck, Files, PanelLeft, Pencil, UsersRound } from 'lucide-react'
 import {
   Lab,
@@ -65,6 +67,32 @@ function App() {
     timer.current = window.setTimeout(() => say(''), 5200)
   }, [])
   const fail = useCallback((e: unknown) => flash(getError(e)), [flash])
+  const [unsafeDraft, protect] = useState(false)
+  useEffect(() => {
+    const warning = () => protect(true)
+    window.addEventListener('draft-storage-failed', warning)
+    return () => window.removeEventListener('draft-storage-failed', warning)
+  }, [])
+  useEffect(() => {
+    if (!('__TAURI_INTERNALS__' in window)) return
+    void invoke('protect_edits', { active: changed || unsafeDraft || !!dialog }).catch(fail)
+  }, [changed, unsafeDraft, dialog, fail])
+  const asking = useRef(false)
+  const onQuit = React.useEffectEvent(async () => {
+    if (asking.current || dialog?.type === 'quit') return
+    if (dialog) {
+      asking.current = true
+      try {
+        if (await invoke<boolean>('quit_with_form')) await quit()
+      } catch (e) {
+        fail(e)
+      } finally {
+        asking.current = false
+      }
+      return
+    }
+    modal({ type: 'quit', yes: () => void quit() })
+  })
   const setupFinished = React.useEffectEvent(() => {
     if (dialog?.type !== 'setup') flash('客户端操作已结束。可在「连接 AI」检查结果和登录状态。')
   })
@@ -144,7 +172,7 @@ function App() {
       listen<string>('engine-down', (e) => setError(e.payload)),
       listen('new-topic', () => modal((current) => current ?? { type: 'new' })),
       listen('import-topic', () => modal((current) => current ?? { type: 'import' })),
-      listen('quit-request', () => modal({ type: 'quit', yes: () => void quit() })),
+      listen('quit-request', () => void onQuit()),
     ]
     void sync().catch((e) => setError(getError(e)))
     const focus = () => {
@@ -248,6 +276,7 @@ function App() {
   }
   return (
     <Lab.Provider value={ctx}>
+      <UpdateNotice />
       <div className={'shell ' + (sidebar ? '' : 'narrow ') + (panel ? 'has-tool' : '')}>
         {sidebar && <Sidebar />}
         <main className="conversation">

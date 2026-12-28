@@ -2,7 +2,7 @@
   "name": "ailab",
   "private": true,
   "license": "MIT",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "engines": { "node": ">=24.0.0", "pnpm": ">=11 <12" },

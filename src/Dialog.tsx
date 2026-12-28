@@ -288,7 +288,7 @@ export default function Dialog({
           )}
           {v.type === 'review' && (action ? <ChangeView item={action} /> : !error && <Loading />)}
           {v.type === 'quit' && (
-            <p>仍有讨论、终端或客户端设置正在进行。退出会中断操作。要继续运行，请只关闭窗口。</p>
+            <p>请确认已保存文件修改和重要草稿。退出会中断仍在运行的讨论、终端和客户端设置。要保留当前现场，请只关闭窗口。</p>
           )}
           {(v.type === 'pay' || v.type === 'confirm') && <p>{v.body}</p>}
           {busy && <Loading />}

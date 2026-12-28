@@ -1,7 +1,7 @@
 import { FontButton } from './FontPicker'
 import { fileManager, windows } from './desktop'
 import { useEffect, useState } from 'react'
-import { version as appVersion } from '../package.json'
+import { Updates } from './Updates'
 import {
   ChevronRight,
   FolderOpen,
@@ -484,7 +484,7 @@ export function General() {
         {windows ? '从系统托盘菜单或工作台设置退出。' : '用 ⌘Q 退出。'}
         迁移前请退出并复制整个数据目录。
       </small>
-      <div className="subhead">AILab · {appVersion}</div>
+      <Updates />
       {windows && (
         <button className="list-btn" onClick={() => void requestQuit().catch(fail)}>
           退出 AILab

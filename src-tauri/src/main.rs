@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod broker;
+mod instance;
+use instance::show;
 mod typography;
+mod updates;
 use broker::Broker;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,24 +15,37 @@ use tauri::{
     AppHandle, Emitter, Manager, RunEvent, State, WindowEvent,
 };
 
-fn show(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.show();
-        let _ = win.unminimize();
-        let _ = win.set_focus();
-    }
-}
-
 #[tauri::command]
 async fn rpc(state: State<'_, Broker>, method: String, params: Value) -> Result<Value, String> {
     state.call(method, params).await
 }
 static EXIT: AtomicBool = AtomicBool::new(false);
 static TRAY: AtomicBool = AtomicBool::new(false);
+static GUARD: AtomicBool = AtomicBool::new(false);
+#[tauri::command]
+fn protect_edits(active: bool) {
+    GUARD.store(active, Ordering::SeqCst);
+}
+fn should_confirm(app: &AppHandle) -> bool {
+    GUARD.load(Ordering::SeqCst) || app.state::<Broker>().busy()
+}
 #[tauri::command]
 fn confirm_quit(app: AppHandle) {
     EXIT.store(true, Ordering::SeqCst);
     app.exit(0);
+}
+
+// A native prompt keeps the existing dialog (and its uncommitted form) intact
+// when the user cancels quitting from the tray or the application menu.
+#[tauri::command]
+async fn quit_with_form() -> bool {
+    use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult};
+    AsyncMessageDialog::new()
+        .set_title("退出 AILab？")
+        .set_description("当前对话框中的内容可能还没保存。退出将丢弃未保存的修改，并停止正在进行的任务。仍要退出吗？")
+        .set_buttons(MessageButtons::YesNo)
+        .show()
+        .await == MessageDialogResult::Yes
 }
 
 #[tauri::command]
@@ -38,7 +54,7 @@ fn request_app_quit(app: AppHandle) {
 }
 
 fn request_quit(app: &AppHandle) {
-    if app.state::<Broker>().busy() {
+    if should_confirm(app) {
         show(app);
         let _ = app.emit("quit-request", ());
     } else {
@@ -151,11 +167,34 @@ fn preview_root(app: &AppHandle) -> tauri::Result<Option<std::path::PathBuf>> {
     Ok(Some(app.path().app_local_data_dir()?.join("Workspace")))
 }
 
+fn profile(app: &AppHandle) -> tauri::Result<std::path::PathBuf> {
+    if let Some(path) = preview_root(app)? {
+        return Ok(path);
+    }
+    if let Some(path) = std::env::var_os("AILAB3_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+    {
+        return Ok(path);
+    }
+    if cfg!(debug_assertions) {
+        return Ok(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.local/dev-data"));
+    }
+    app.path().app_local_data_dir()
+}
+
 fn main() {
     if cfg!(windows) && !windows_runtime_ready() {
         return;
     }
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().plugin(
+        tauri::plugin::Builder::<tauri::Wry, ()>::new("desktop-instance")
+            .setup(|app, _| {
+                instance::install(app, &profile(app)?)?;
+                Ok(())
+            })
+            .build(),
+    );
     #[cfg(target_os = "macos")]
     let builder = builder
         .menu(menu)
@@ -174,6 +213,8 @@ fn main() {
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            updates::check_update,
+            updates::open_release,
             typography::font_catalog,
             typography::font_settings,
             typography::font_stage,
@@ -181,21 +222,16 @@ fn main() {
             typography::font_apply,
             typography::font_discard,
             rpc,
+            protect_edits,
             confirm_quit,
+            quit_with_form,
             request_app_quit
         ])
         .setup(|app| {
             let handle = app.handle().clone();
-            app.manage(Broker::new(&handle));
             // An isolated workbench must never read the normal profile's font files.
-            let root = preview_root(&handle)?
-                .or_else(|| {
-                    std::env::var_os("AILAB3_HOME")
-                        .map(std::path::PathBuf::from)
-                        .filter(|p| p.is_absolute())
-                })
-                .map(Ok)
-                .unwrap_or_else(|| app.path().app_local_data_dir())?;
+            let root = profile(&handle)?;
+            app.manage(Broker::new(&handle));
             app.manage(typography::Fonts::new(&root, false));
             // A desktop session without a notification area must still be usable.
             match install_tray(app) {
@@ -207,9 +243,7 @@ fn main() {
         .on_window_event(|window, ev| {
             if let WindowEvent::CloseRequested { api, .. } = ev {
                 api.prevent_close();
-                if TRAY.load(Ordering::SeqCst) {
-                    let _ = window.hide();
-                } else {
+                if !TRAY.load(Ordering::SeqCst) || window.hide().is_err() {
                     request_quit(window.app_handle());
                 }
             }
@@ -232,6 +266,20 @@ fn install_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         )
         .tooltip("AILab · 科研工作台")
         .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|icon, event| {
+            use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+            if matches!(
+                event,
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                }
+            ) {
+                show(icon.app_handle());
+            }
+        })
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
             "new" => {
@@ -250,8 +298,7 @@ fn run(app: tauri::App) {
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show(handle),
         RunEvent::ExitRequested { api, .. } => {
-            let broker = handle.state::<Broker>();
-            if !EXIT.load(Ordering::SeqCst) && broker.busy() {
+            if !EXIT.load(Ordering::SeqCst) && should_confirm(handle) {
                 api.prevent_exit();
                 show(handle);
                 let _ = handle.emit("quit-request", ());

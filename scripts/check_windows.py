@@ -160,6 +160,9 @@ def gui_startup(folder, temp):
                 check_alive()
                 if b"System tray unavailable" in log.read_bytes():
                     print("Notification area unavailable. Close exits this desktop session.")
+                from resident_smoke import verify_resident
+
+                verify_resident(proc, folder / "AILab.exe", env)
                 print("PASS: WebView2 frontend requested its first topic, no calls")
                 return
             time.sleep(0.25)
