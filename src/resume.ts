@@ -83,6 +83,18 @@ export function chatPlace(b: Boot, id: string) {
 export function saveChatPlace(b: Boot, id: string, place?: Place) {
   remember(key(b, 'chat', id), place)
 }
+
+// Only presentation preferences. The arrays keep recent exceptions to the
+// fold policy and the selected reply IDs, never the questions or answers.
+export type Reading = { all: boolean; open: number[]; closed: number[]; picks: number[] }
+export function reading(b: Boot, id: string): Reading {
+  const v = read<Reading>(key(b, 'reading', id))
+  const ids = (a: unknown) => (Array.isArray(a) ? a.filter(positive).slice(-256) : [])
+  return { all: v?.all === true, open: ids(v?.open), closed: ids(v?.closed), picks: ids(v?.picks) }
+}
+export function saveReading(b: Boot, id: string, state: Reading) {
+  remember(key(b, 'reading', id), state)
+}
 export function measureChat(
   el: HTMLElement,
   last: number,
@@ -100,9 +112,7 @@ export function measureChat(
     last,
     count,
     historic,
-    open: groups
-      .filter((node) => node.querySelector('details.opinions[open]'))
-      .map((node) => Number(node.dataset.group)),
+    open: [],
   }
 }
 export function alignChat(el: HTMLElement, place: Place) {

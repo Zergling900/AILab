@@ -57,7 +57,7 @@
 | 界面 | react / react-dom 19.3.1、lucide-react 0.552.0 | 交互和图标 |
 | 原生桥 | @tauri-apps/api 2.13.0、@tauri-apps/plugin-dialog 2.9.0 | 访问受限指令和系统选择器 |
 | 终端与差异 | @xterm/xterm 6.0.0、@xterm/addon-fit 0.11.0、diff 8.0.4 | 终端、布局、审阅文本 |
-| 文档 | react-markdown 10.1.0、remark-gfm 4.0.1、remark-math 6.0.0、rehype-katex 7.0.1、katex 0.16.47 | Markdown 与公式 |
+| 文档 | react-markdown 10.1.0、remark-gfm 4.0.1、rehype-katex 7.0.1、katex 0.16.47 | Markdown 与公式 |
 | 前端构建 | @tauri-apps/cli 2.13.1、vite 7.3.8、@vitejs/plugin-react 5.2.0、typescript 5.9.3、@resvg/resvg-js 2.6.2、prettier 3.10.3 | 构建、类型、图标和格式化 |
 | 类型与测试 | @types/react 19.3.4、@types/react-dom 19.3.0、vitest 4.1.12、jsdom 27.4.0、@testing-library/react 16.3.3、@testing-library/user-event 14.6.15 | 类型检查和模拟交互 |
 | Rust | tauri 2.13.1、tauri-build 2.8.1、tauri-plugin-dialog 2.9.0、serde 1.0.230、serde_json 1.0.157、tokio 1.55.0 | 窗口、托盘、进程、异步消息 |

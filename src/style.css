@@ -259,7 +259,6 @@ button.icon-btn,
   height: 17px;
 }
 button.icon-btn.active,
-.tools button.active,
 .faces.active,
 button.who.active {
   color: var(--blue);
@@ -386,8 +385,6 @@ button.text-link:not(:disabled):hover {
 }
 .brand,
 .topic-row,
-.tools button,
-.sidebar footer,
 .section-label,
 .searchbox,
 .top,
@@ -504,9 +501,6 @@ button.topic-name:not(:disabled):hover {
 .topic-row:focus-within .overflow {
   display: inline-flex;
 }
-.topic-row:hover small {
-  display: none;
-}
 .root-drop {
   display: flex;
   align-items: center;
@@ -540,40 +534,6 @@ button.topic-name:not(:disabled):hover {
   height: 2px;
   background: var(--blue);
   width: 93%;
-}
-.tools {
-  border-top: 1px solid var(--stroke);
-  padding: 11px 0;
-}
-.tools button,
-.sidebar footer button:not(.icon-btn) {
-  width: 100%;
-  justify-content: flex-start;
-  height: 36px;
-  text-align: left;
-  gap: 10px;
-  padding: 0 10px;
-  font-size: 13.5px;
-  border-radius: var(--corner);
-}
-.tools svg,
-.sidebar footer svg {
-  width: 17px;
-  height: 17px;
-  color: var(--muted);
-}
-.tools .active svg {
-  color: var(--blue);
-}
-.sidebar footer {
-  border-top: 1px solid var(--stroke);
-  padding-top: 10px;
-}
-.sidebar footer button:not(.icon-btn) {
-  width: auto;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--muted);
 }
 .conversation {
   min-width: 0;
@@ -1002,9 +962,11 @@ button.send.stop svg {
   font-variant-numeric: tabular-nums;
 }
 .row-actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  opacity: 0;
+  gap: 2px;
+  color: var(--muted);
+  margin-left: -5px;
 }
 .row-actions .icon-btn {
   height: 25px;
@@ -1031,8 +993,6 @@ button.send.stop svg {
 .drag-message:hover {
   background: var(--hover);
 }
-.message:hover .row-actions,
-.message:focus-within .row-actions,
 .message:hover .drag-message,
 .message.chosen .drag-message,
 .message:focus-within .drag-message {
@@ -1278,11 +1238,7 @@ button.send.stop svg {
 .live .plain {
   margin: 8px auto;
   white-space: pre-wrap;
-  overflow: hidden;
-  max-height: 184px;
-  display: flex;
-  flex-flow: column;
-  justify-content: flex-end;
+  overflow-wrap: anywhere;
   font-size: 14px;
 }
 /* Secondary panels share one compact, adjustable rail. */
@@ -1360,7 +1316,7 @@ button.send.stop svg {
   margin: 0 0 10px;
 }
 .tool-card p,
-.tool-card p.plain {
+.tool-card > .plain {
   margin: 5px 0;
   font-size: 13.5px;
   line-height: 1.65;
@@ -1873,7 +1829,6 @@ dialog footer {
 @container (max-width:470px) {
   .hint,
   .message-head .tag,
-  .row-actions .icon-btn:last-child,
   .message-head small {
     display: none;
   }

@@ -1,0 +1,284 @@
+/* Leave room for both system scrollbars and the question rail. */
+.conversation-reader {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+.timeline {
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-anchor: none;
+}
+.conversation-reader:has(.question-rail) .stream {
+  width: min(calc(100% - 82px), var(--wide));
+  margin-inline: auto max(54px, (100% - var(--wide)) / 2);
+}
+.turn {
+  display: flow-root;
+}
+.turn.folded + .turn:not(.folded) {
+  margin-top: 12px;
+}
+.closed-turn {
+  width: 100%;
+  padding: 8px 9px 8px 5px;
+  gap: 10px;
+  line-height: 1.55;
+  font-size: 13px;
+  color: var(--muted);
+}
+.closed-turn:hover,
+.closed-turn:focus-visible {
+  color: var(--ink);
+}
+.closed-turn > span {
+  flex: 1;
+  min-width: 0;
+}
+.closed-turn > span,
+.closed-turn > .origin,
+.reply-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.closed-turn > .origin {
+  max-width: 24%;
+  color: var(--muted);
+}
+.closed-turn > small,
+.closed-turn > svg:not(:first-child) {
+  color: var(--notice);
+}
+.closed-turn > time {
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+}
+.message-head .turn-toggle {
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.message-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 8px;
+  line-height: 1.35;
+}
+.message-foot .number-label {
+  gap: 4px;
+  padding: 4px 5px;
+}
+.message-foot .icon-btn:hover,
+.number-label:hover,
+.number-label[aria-expanded='true'] {
+  color: var(--blue);
+}
+.message-foot .icon-btn:not(:hover):not(.active) {
+  color: var(--hint);
+}
+.answer-switch {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+.round-switch {
+  flex: none;
+  padding: 4px 3px;
+  border-width: 0;
+  background: var(--wash);
+  font-size: 12px;
+  color: var(--muted);
+  width: auto;
+  max-width: 9em;
+}
+.reply-tabs {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.reply-tabs button {
+  padding: 4px 8px 4px 5px;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  max-width: min(11em, 100%);
+}
+.reply-tabs button:hover {
+  color: var(--ink);
+}
+.reply-tabs .badge.small {
+  background-color: transparent;
+  height: 20px;
+  width: 20px;
+}
+.reply-tabs button[aria-selected='true'] {
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 600;
+}
+.reply-tabs .lead-marker {
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.reply-tabs button > svg {
+  color: var(--notice);
+}
+.reply-tabs button > .reply-error {
+  color: var(--danger);
+}
+.reply-tabs .reply-index {
+  font-size: 11px;
+}
+.reply-tabs button .dot {
+  margin: 0;
+  flex: none;
+}
+.reply-deck {
+  min-width: 0;
+  touch-action: pan-y pinch-zoom;
+}
+.reply-deck:has(:is(.katex, .table-scroll, pre)) {
+  touch-action: auto;
+}
+.reply-deck .live-body > div:first-child {
+  font-size: 13px;
+}
+.live-body .plain {
+  color: var(--text);
+}
+.question-rail {
+  position: absolute;
+  right: clamp(18px, 2.4cqw, 30px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  max-height: calc(100% - 78px);
+  color: var(--muted);
+  z-index: 2;
+}
+.question-rail button,
+.rail-spacer {
+  flex: none;
+  width: 26px;
+  height: 24px;
+  color: inherit;
+  border-radius: 6px;
+}
+.rail-fold {
+  margin-bottom: 5px;
+}
+.question-ticks {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.question-ticks::-webkit-scrollbar {
+  display: none;
+}
+.question-ticks button {
+  height: 18px;
+  justify-content: flex-end;
+  padding-right: 4px;
+  outline-offset: -2px;
+}
+.question-rail .question-ticks button:hover {
+  background: transparent;
+}
+.question-ticks i {
+  width: 11px;
+  height: 2px;
+  background: color-mix(in srgb, var(--muted) 46%, transparent);
+  border-radius: 2px;
+  transition:
+    width 140ms ease,
+    background-color 140ms ease;
+}
+.question-ticks button:is(:hover, :focus-visible, [aria-current]) i {
+  width: 18px;
+  background: var(--blue);
+}
+.question-ticks button[aria-current] i {
+  height: 3px;
+}
+.question-preview {
+  position: absolute;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  padding: 7px 10px;
+  border-radius: var(--corner);
+  box-shadow: var(--shade);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: max-content;
+  max-width: min(265px, 65cqw);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  pointer-events: none;
+}
+@container (max-width: 640px) {
+  .question-rail {
+    right: 16px;
+  }
+  .conversation-reader:has(.question-rail) .stream {
+    width: calc(100% - 72px);
+    margin-inline: 24px 48px;
+  }
+  .reply-tabs button {
+    padding-inline: 4px 6px;
+    gap: 3px;
+  }
+  .message-foot {
+    gap: 5px;
+  }
+}
+@container (max-width: 480px) {
+  .message-foot .icon-btn {
+    width: 24px;
+    height: 25px;
+  }
+  .answer-switch {
+    gap: 2px;
+  }
+  .reply-tabs {
+    gap: 1px;
+  }
+  .reply-tabs button {
+    max-width: min(9em, 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .question-ticks i {
+    transition: none;
+  }
+}

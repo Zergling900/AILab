@@ -132,14 +132,19 @@ class App:
             return memory.status(d, t)
         if method == "memory.memo":
             return memory.memo(d, t, p["member"])
+        if method == "questions":
+            return d.questions(
+                t, p.get("before"), p.get("after"), p.get("limit", 80), around=p.get("around")
+            )
         if method == "messages":
             return d.page(
                 t,
                 p.get("before"),
                 p.get("after"),
-                p.get("limit", 40),
+                p.get("limit"),
                 p.get("search", ""),
                 timeline=p.get("timeline") is True,
+                around=p.get("around"),
             )
         if method == "full":
             return d.visible(t, p["id"])

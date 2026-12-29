@@ -3,6 +3,7 @@ import { BookOpen, ChevronRight, ListTodo, Quote } from 'lucide-react'
 import { category, fmtDate, fmtTime, getError, useLab, type Card } from './api'
 import { Blank, Loading } from './bits'
 import { MemoryPanel } from './Memory'
+import { MessageBody } from './MessageView'
 
 type Excerpt = { id: number; body: string; ts: number }
 interface View {
@@ -15,6 +16,12 @@ interface View {
 function excerpt(s: string) {
   const chars = Array.from(s)
   return chars.length > 220 ? chars.slice(0, 220).join('') + '…' : s
+}
+
+function speaker(r: View['replies'][number]) {
+  const status =
+    r.kind === 'error' ? '未能完成' : r.kind === 'skip' ? '跳过' : r.part === 'lead' ? '主答' : ''
+  return status ? r.author + ' · ' + status : r.author
 }
 
 export default function Progress({ version }: { version: number }) {
@@ -38,19 +45,27 @@ export default function Progress({ version }: { version: number }) {
   }, [t.id, version])
   const request = view?.request
   const current = job && job.batch === request?.batch
-  const last = view?.replies.find((r) => r.kind === 'answer')
+  const last =
+    view?.replies.find((r) => r.kind === 'answer' && r.part === 'lead') ||
+    view?.replies.find((r) => r.kind === 'answer')
+  const primary = last || view?.replies[0]
   const target = last || request
   const pending = t.approvals.filter((a) => a.status === 'pending').length
   function link(m: Excerpt, label: string) {
     return (
-      <button key={m.id} className="exchange-entry" onClick={() => go(t.id, m.id)} title="回到对话原文">
+      <button
+        key={m.id}
+        className="exchange-entry"
+        onClick={() => go(t.id, m.id)}
+        title="回到对话原文"
+      >
         <span>
           <strong>{label}</strong>
           <time>
             {fmtDate(m.ts)} {fmtTime(m.ts)}
           </time>
         </span>
-        <span>{excerpt(m.body)}</span>
+        <MessageBody value={excerpt(m.body)} plain />
       </button>
     )
   }
@@ -65,7 +80,7 @@ export default function Progress({ version }: { version: number }) {
       {t.focus && (
         <section>
           <div className="subhead">研究目标</div>
-          <div className="plain">{excerpt(t.focus)}</div>
+          <MessageBody value={excerpt(t.focus)} plain />
         </section>
       )}
       {error ? (
@@ -83,18 +98,22 @@ export default function Progress({ version }: { version: number }) {
             <section>
               <div className="subhead">最近一次委托</div>
               {link(request, '我')}
-              {view.replies.map((r) =>
-                link(
-                  r,
-                  r.author +
-                    (r.kind === 'error'
-                      ? ' · 未能完成'
-                      : r.kind === 'skip'
-                        ? ' · 跳过'
-                        : r.part === 'lead'
-                          ? ' · 主答'
-                          : ''),
-                ),
+              {primary && link(primary, speaker(primary))}
+              {view.replies.length > 1 && (
+                <div className="exchange-links">
+                  {view.replies
+                    .filter((r) => r !== primary)
+                    .map((r) => (
+                      <button
+                        key={r.id}
+                        className="text-link"
+                        title={'查看原文 #' + r.id}
+                        onClick={() => go(t.id, r.id)}
+                      >
+                        {speaker(r)}
+                      </button>
+                    ))}
+                </div>
               )}
               {current ? (
                 <small className="muted">
@@ -113,7 +132,10 @@ export default function Progress({ version }: { version: number }) {
                 )
               )}
               {target && !current && (
-                <button className="text-link continue-link" onClick={() => draft('#' + target.id + ' ')}>
+                <button
+                  className="text-link continue-link"
+                  onClick={() => draft('#' + target.id + ' ')}
+                >
                   <Quote size={13} />
                   接着问
                 </button>
@@ -132,7 +154,7 @@ export default function Progress({ version }: { version: number }) {
                 <div className="progress-record" key={card.id}>
                   <span className={'tag ' + card.category}>{category[card.category]}</span>
                   {t.id !== card.topic && <small> 合并课题</small>}
-                  <div className="plain">{excerpt(card.body)}</div>
+                  <MessageBody value={excerpt(card.body)} plain />
                   {card.sources.map((mid) => (
                     <button
                       key={mid}

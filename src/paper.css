@@ -10,26 +10,11 @@
   letter-spacing: 0.06em;
   margin-bottom: 8px;
 }
-.sidebar .topic-row.selected::after {
-  content: '';
-  position: absolute;
-  inset: 9px auto 9px 0;
-  width: 2.5px;
-  border-radius: 2px;
-  background: var(--blue);
-}
-.sidebar .searchbox {
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--stroke);
-}
 .sidebar .searchbox:hover:not(:disabled) {
   background: var(--tint);
 }
 .sidebar .brand b {
   letter-spacing: -0.03em;
-}
-.sidebar .tools button:has(svg) > svg:first-child {
-  color: var(--muted);
 }
 .appear-row {
   display: flex;

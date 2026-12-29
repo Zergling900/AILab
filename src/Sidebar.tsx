@@ -1,15 +1,14 @@
 import { saveTree, treePlace } from './resume'
 import { shortcut, windows } from './desktop'
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import {
   ChevronDown,
   ChevronRight,
-  CircleDot,
-  FolderClosed,
+  ChevronsDownUp,
+  ChevronsUpDown,
   GitMerge,
   GripVertical,
   Import,
-  MessageSquare,
   MoreHorizontal,
   Orbit,
   Plus,
@@ -20,12 +19,89 @@ import {
   Gauge,
   Unlink2,
 } from 'lucide-react'
-import { useLab, type NodeInfo, type Panel } from './api'
+import { titles, useLab, type NodeInfo, type Panel } from './api'
 import { IconButton, Mark } from './bits'
+import './sidebar.css'
+
+// Keep the menu outside the nested scroll area so the last topic is manageable
+// even when its row is flush with the bottom edge of the list.
+function TopicMenu({
+  node,
+  trigger,
+  close,
+}: {
+  node: NodeInfo
+  trigger: HTMLButtonElement
+  close: () => void
+}) {
+  const { modal, change, fail } = useLab()
+  const menu = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = menu.current!
+    function position() {
+      const r = trigger.getBoundingClientRect()
+      const top =
+        r.bottom + box.offsetHeight + 10 > window.innerHeight
+          ? r.top - box.offsetHeight - 4
+          : r.bottom + 4
+      box.style.left = Math.max(6, r.right - box.offsetWidth) + 'px'
+      box.style.top = Math.max(6, top) + 'px'
+    }
+    position()
+    box.querySelector('button')?.focus({ preventScroll: true })
+    window.addEventListener('resize', position)
+    return () => window.removeEventListener('resize', position)
+  }, [trigger])
+  function dismiss() {
+    close()
+    trigger.focus({ preventScroll: true })
+  }
+  return (
+    <>
+      <div className="catch" onClick={dismiss} />
+      <div
+        ref={menu}
+        className="menu topic-actions"
+        role="group"
+        aria-label={'课题操作 · ' + node.title}
+        onBlur={(e) => {
+          if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            dismiss()
+          }
+        }}
+        onClick={close}
+      >
+        <button onClick={() => modal({ type: 'new', target: node.id })}>
+          <Plus /> 新建子课题
+        </button>
+        <button onClick={() => modal({ type: 'edit', target: node.id })}>
+          <Settings2 /> 编辑课题
+        </button>
+        <button onClick={() => modal({ type: 'link', source: node.id })}>
+          <GitMerge /> 移动或合并到…
+        </button>
+        {node.parent && (
+          <button
+            onClick={() =>
+              void change('link', { topic: node.id, relation: 'root', parent: null }).catch(fail)
+            }
+          >
+            <Unlink2 /> 分离为独立课题
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
 
 export default function Sidebar() {
   const { b, t, go, panel, open, modal, change, toast, fail } = useLab()
-  const [menu, show] = useState('')
+  const [menu, show] = useState<{ id: string; trigger: HTMLButtonElement }>()
+  const menuNode = menu && b.topics.find((n) => n.id === menu.id)
   const [tree] = useState(() => treePlace(b))
   const [folded, fold] = useState<Record<string, boolean>>(tree.folded)
   const container = useRef<HTMLDivElement>(null)
@@ -38,25 +114,48 @@ export default function Sidebar() {
   const [over, setOver] = useState('')
   const [dragging, drag] = useState('')
   const tool = (name: Panel) => open(panel === name ? null : name)
-  const children = useMemo(() => {
-    const groups = new Map<string | null, NodeInfo[]>()
+  const { children, busy, activity, path } = useMemo(() => {
+    const children = new Map<string | null, NodeInfo[]>()
+    const parents = new Map<string, string | null>()
+    const busy = new Set(b.busy.map((job) => job.topic))
     for (const n of b.topics) {
-      const list = groups.get(n.parent) || []
+      const list = children.get(n.parent) || []
       list.push(n)
-      groups.set(n.parent, list)
+      children.set(n.parent, list)
+      parents.set(n.id, n.parent)
     }
-    return groups
-  }, [b.topics])
-  const path = useMemo(() => {
-    const parents = new Map(b.topics.map((n) => [n.id, n.parent]))
+    // Work and requests for review remain visible when an entire branch is closed.
+    const activity = new Map<string, { running: boolean; pending: number }>()
+    function count(n: NodeInfo) {
+      const own = { running: busy.has(n.id), pending: n.pending || 0 }
+      for (const child of children.get(n.id) || []) {
+        const sub = count(child)
+        own.running ||= sub.running
+        own.pending += sub.pending
+      }
+      activity.set(n.id, own)
+      return own
+    }
+    for (const n of children.get(null) || []) count(n)
     const parts = []
     for (let p = parents.get(t.id); p; p = parents.get(p)) parts.push(p)
-    return parts.join('/')
-  }, [t.id, b.topics])
-  useEffect(() => {
+    return { children, busy, activity, path: parts.join('/') }
+  }, [t.id, b.topics, b.busy])
+  const ancestors = path ? path.split('/') : []
+  const reveal = useRef('')
+  const current = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    show(undefined)
+    reveal.current = t.id
     if (path)
       fold((old) => ({ ...old, ...Object.fromEntries(path.split('/').map((id) => [id, false])) }))
   }, [path, t.id])
+  useLayoutEffect(() => {
+    const row = current.current
+    if (reveal.current !== t.id || !row) return
+    row.scrollIntoView?.({ block: 'nearest' })
+    reveal.current = ''
+  }, [folded, t.id, path])
   type Move = { topic: string; ids?: number[] }
   const delivery = useRef<(v: Move, action: string, id?: string) => void>(() => {})
   delivery.current = (v, action, id) => {
@@ -98,7 +197,8 @@ export default function Sidebar() {
     function begin(e: PointerEvent) {
       if (e.button !== 0 || !e.isPrimary || !(e.target instanceof Element)) return
       const handle = e.target.closest<HTMLElement>('[data-transfer]')
-      if (!handle || e.target.closest('button:not(.topic-name),.catch,.menu')) return
+      if (!handle || e.target.closest('button:not(.topic-name):not([data-transfer]),.catch,.menu'))
+        return
       const v = JSON.parse(handle.dataset.transfer!) as Move
       const hint = document.createElement('div')
       hint.className = 'moving-item'
@@ -196,101 +296,135 @@ export default function Sidebar() {
       window.removeEventListener('blur', cancel)
     }
   }, [])
+  function isCollapsed(id: string) {
+    const kids = children.get(id)
+    return !!kids && (folded[id] ?? kids.every((k) => k.relation === 'merge'))
+  }
+  const roots = children.get(null) ?? []
+  const expanded = roots.some((n) => children.has(n.id) && !isCollapsed(n.id))
+  function foldAll() {
+    const next: Record<string, boolean> = {}
+    for (const id of children.keys()) if (id) next[id] = expanded
+    fold(next)
+  }
   function item(n: NodeInfo, depth = 0): React.ReactNode {
-    const kids = children.get(n.id) || []
-    const collapsed = folded[n.id] ?? (kids.length > 0 && kids.every((k) => k.relation === 'merge'))
-    const Icon =
-      n.relation === 'merge'
-        ? GitMerge
-        : kids.length
-          ? FolderClosed
-          : n.relation === 'branch'
-            ? CircleDot
-            : MessageSquare
+    const kids = children.get(n.id)
+    const collapsed = isCollapsed(n.id)
+    const selected = n.id === t.id
+    const contains = collapsed && ancestors.includes(n.id)
+    const toggle = () => fold((old) => ({ ...old, [n.id]: !collapsed }))
+    const { running, pending } = collapsed
+      ? activity.get(n.id)!
+      : { running: busy.has(n.id), pending: n.pending }
     return (
       <div key={n.id}>
         <div
+          ref={selected ? current : undefined}
           className={
             'topic-row ' +
-            (n.id === t.id ? 'selected ' : '') +
+            (selected ? 'selected ' : contains ? 'contains-current ' : '') +
             (over === n.id ? 'drop ' : over === 'above:' + n.id ? 'insert ' : '')
           }
           data-transfer={JSON.stringify({ topic: n.id })}
           data-destination={n.id}
           data-parent={n.parent || ''}
-          style={{ paddingLeft: 10 + Math.min(5, depth) * 13 }}
+          style={{ paddingLeft: 3 + Math.min(4, depth) * 12 }}
         >
-          {kids.length > 0 ? (
+          {kids ? (
             <button
               className="twisty"
               title={collapsed ? '展开' : '收起'}
-              onClick={() => fold((old) => ({ ...old, [n.id]: !collapsed }))}
+              aria-label={(collapsed ? '展开 ' : '收起 ') + n.title}
+              aria-expanded={!collapsed}
+              onClick={toggle}
             >
               {collapsed ? <ChevronRight /> : <ChevronDown />}
             </button>
           ) : (
-            <Icon size={15} />
+            <span className="topic-symbol" aria-hidden>
+              {n.relation === 'merge' ? <GitMerge size={13} /> : depth > 0 && <i />}
+            </span>
           )}
           <button
             className="topic-name"
-            title={n.title + (n.relation === 'merge' ? ' · 已合并' : '')}
+            title={
+              n.title +
+              (n.relation === 'merge' ? ' · 已合并' : '') +
+              (contains ? ' · 内含当前课题' : '')
+            }
+            aria-current={selected ? 'page' : undefined}
             onClick={() => go(n.id)}
+            onKeyDown={(e) => {
+              if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !e.key.startsWith('Arrow'))
+                return
+              e.preventDefault()
+              const left = e.key === 'ArrowLeft'
+              const right = e.key === 'ArrowRight'
+              if (kids && ((left && !collapsed) || (right && collapsed))) return toggle()
+              const buttons = Array.from(
+                container.current!.querySelectorAll<HTMLButtonElement>('.topic-name'),
+              )
+              if (left)
+                buttons
+                  .find(
+                    (btn) =>
+                      btn.closest<HTMLElement>('.topic-row')?.dataset.destination === n.parent,
+                  )
+                  ?.focus()
+              else if (!right || kids)
+                buttons[buttons.indexOf(e.currentTarget) + (e.key === 'ArrowUp' ? -1 : 1)]?.focus()
+            }}
           >
             {n.title}
           </button>
-          {b.busy.some((j) => j.topic === n.id) ? (
-            <i className="dot pulse" />
-          ) : n.pending > 0 ? (
-            <i className="dot pending" />
-          ) : null}
+          {running && (
+            <i
+              className="dot pulse"
+              role="img"
+              aria-label="工作中"
+              title={collapsed ? '本组工作中' : '工作中'}
+            />
+          )}
+          {pending > 0 && (
+            <i
+              className="dot pending"
+              role="img"
+              aria-label={pending + ' 项待审'}
+              title={(collapsed ? '本组 ' : '') + pending + ' 项待审'}
+            />
+          )}
           <IconButton
             label={'管理 ' + n.title}
             className="overflow"
-            onClick={() => show(menu === n.id ? '' : n.id)}
+            aria-expanded={menu?.id === n.id}
+            onClick={(e) => show({ id: n.id, trigger: e.currentTarget })}
           >
             <MoreHorizontal />
           </IconButton>
-          {menu === n.id && (
-            <>
-              <div className="catch" onClick={() => show('')} />
-              <div className="menu fly" onClick={() => show('')}>
-                <button onClick={() => modal({ type: 'new', target: n.id })}>
-                  <Plus />
-                  新建子课题
-                </button>
-                <button onClick={() => modal({ type: 'edit', target: n.id })}>
-                  <Settings2 />
-                  编辑课题
-                </button>
-                <button onClick={() => modal({ type: 'link', source: n.id })}>
-                  <GitMerge />
-                  移动或合并到…
-                </button>
-                {n.parent && (
-                  <button
-                    onClick={() =>
-                      void change('link', { topic: n.id, relation: 'root', parent: null }).catch(
-                        fail,
-                      )
-                    }
-                  >
-                    <Unlink2 />
-                    分离为独立课题
-                  </button>
-                )}
-              </div>
-            </>
-          )}
         </div>
-        {!collapsed && kids.map((k) => item(k, depth + 1))}
+        {!collapsed && kids?.map((k) => item(k, depth + 1))}
       </div>
     )
   }
+  function toolButton(name: Panel, Icon: typeof Orbit, caption?: string) {
+    const label = name === 'scope' && b.trajectory ? b.trajectory : titles[name]
+    return (
+      <button
+        aria-label={label}
+        title={name === 'terminal' ? label + ' ' + shortcut('J') : label}
+        aria-pressed={panel === name}
+        onClick={() => tool(name)}
+      >
+        <Icon size={17} />
+        <span>{caption ?? label}</span>
+      </button>
+    )
+  }
   return (
-    <aside className="sidebar">
+    <aside className="sidebar lab-nav" aria-label="课题与工具">
       {!windows && <div className="safe" data-tauri-drag-region />}
       <div className="brand" data-tauri-drag-region>
-        <Mark width={33} />
+        <Mark width={28} />
         <b>AILab</b>
         {import.meta.env.VITE_AILAB_PREVIEW === '1' && (
           <small title="使用独立预览工作区，登录仍使用本机账号">预览版</small>
@@ -300,15 +434,27 @@ export default function Sidebar() {
           <Plus />
         </IconButton>
       </div>
-      <button className="searchbox" onClick={() => tool('search')}>
+      <button
+        className="searchbox"
+        aria-label="搜索课题与对话"
+        title="搜索课题与对话"
+        aria-pressed={panel === 'search'}
+        onClick={() => tool('search')}
+      >
         <Search size={15} />
-        搜索
+        <span>搜索课题与对话</span>
         <span className="fill" />
         <kbd>{shortcut('K')}</kbd>
       </button>
       <div className="section-label">
         课题
+        {b.busy.length > 0 && <span className="topic-activity">{b.busy.length} 个工作中</span>}
         <div className="fill" />
+        {children.size > 1 && (
+          <IconButton label={expanded ? '收起全部子课题' : '展开全部子课题'} onClick={foldAll}>
+            {expanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
+          </IconButton>
+        )}
         <IconButton label="导入课题" onClick={() => modal({ type: 'import' })}>
           <Import />
         </IconButton>
@@ -318,7 +464,7 @@ export default function Sidebar() {
         ref={container}
         onScroll={(e) => saveTree(b, folded, e.currentTarget.scrollTop)}
       >
-        {(children.get(null) || []).map((n) => item(n))}
+        {roots.map((n) => item(n))}
         <div
           className={
             'root-drop ' +
@@ -331,38 +477,19 @@ export default function Sidebar() {
           {dragging && dragging !== 'message' ? '移到顶层' : '拖来消息拆分课题'}
         </div>
       </div>
-      <nav className="tools">
-        {b.trajectory && (
-          <button className={panel === 'scope' ? 'active' : ''} onClick={() => tool('scope')}>
-            <Orbit />
-            {b.trajectory}
-          </button>
-        )}
-        <button className={panel === 'terminal' ? 'active' : ''} onClick={() => tool('terminal')}>
-          <SquareTerminal />
-          终端
-          <span className="fill" />
-          <kbd>{shortcut('J')}</kbd>
-        </button>
-        <button className={panel === 'plugins' ? 'active' : ''} onClick={() => tool('plugins')}>
-          <Puzzle />
-          扩展
-        </button>
+      <nav
+        className={'desk-shortcuts' + (b.trajectory ? ' has-viewer' : '')}
+        aria-label="工作台工具"
+      >
+        {b.trajectory && toolButton('scope', Orbit)}
+        {toolButton('terminal', SquareTerminal)}
+        {toolButton('plugins', Puzzle)}
+        {toolButton('usage', Gauge, '用量')}
+        {toolButton('settings', Settings2, '设置')}
       </nav>
-      <footer>
-        <button onClick={() => tool('usage')}>
-          <Gauge />
-          {b.busy.length ? b.busy.length + ' 个课题工作中' : '用量与额度'}
-        </button>
-        <div className="fill" />
-        <IconButton
-          label="工作台设置"
-          onClick={() => tool('settings')}
-          active={panel === 'settings'}
-        >
-          <Settings2 />
-        </IconButton>
-      </footer>
+      {menu && menuNode && (
+        <TopicMenu node={menuNode} trigger={menu.trigger} close={() => show(undefined)} />
+      )}
     </aside>
   )
 }

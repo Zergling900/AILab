@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, it, vi, expect } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Lab, type Context, type Member, type Modal, type Message } from '../src/api'
-import Chat, { groupReplies } from '../src/Chat'
+import Chat from '../src/Chat'
+import { defaultReply, groupTurns, orderedReplies } from '../src/turns'
 import { invoke } from '@tauri-apps/api/core'
 import Composer from '../src/Composer'
 import { Files } from '../src/Files'
@@ -98,7 +99,7 @@ describe('对话与进展', () => {
       )
       fireEvent.click(await screen.findByRole('button', { name: '接着问 #12' }))
       expect(draft).toHaveBeenCalledExactlyOnceWith('#12 ')
-      expect(call).toHaveBeenCalledExactlyOnceWith('messages', { search: '#12' })
+      expect(call).toHaveBeenCalledExactlyOnceWith('messages', { around: 12 })
       fireEvent.click(screen.getByText('回到最新'))
       expect(await screen.findByText('翻看迁入前的原始记录')).toBeTruthy()
       expect(screen.queryByText('接着问 #12')).toBeNull()
@@ -171,7 +172,7 @@ describe('对话与进展', () => {
     expect(call).toHaveBeenCalledWith('file.locate', { path: 'fig.pdf' })
     expect(screen.queryByLabelText('加入本轮对话')).toBeNull()
   })
-  it('只有同一课题同一轮收到主答后才折叠独立意见，保留跳过和失败原文', () => {
+  it('同课题同批次的独立意见跟随主答，失败和跳过仍可查阅，交错的原文不丢失', () => {
     function msg(id: number, kind: string, part: string, batch = 'b', topic = 'lab') {
       return { id, topic, kind, meta: { part, batch } } as Message
     }
@@ -179,19 +180,25 @@ describe('对话与进展', () => {
     const skip = msg(2, 'skip', 'advice')
     const err = msg(3, 'error', 'advice')
     const last = msg(4, 'answer', 'lead')
-    expect(groupReplies([first, skip, err, last])).toEqual([
-      { rows: [first, skip, err], folded: true },
-      { rows: [last], folded: false },
-    ])
-    for (const end of [
-      msg(4, 'error', 'lead'),
-      msg(4, 'skip', 'lead'),
-      msg(4, 'answer', 'lead', 'b', 'other'),
-      msg(4, 'answer', 'lead', 'later'),
-    ]) {
-      expect(groupReplies([first, skip, err, end]).every((g) => !g.folded)).toBe(true)
+    const groups = groupTurns([first, skip, err, last])
+    expect(groups).toEqual([{ id: 1, rows: [first, skip, err, last] }])
+    expect(defaultReply(orderedReplies(groups[0])).row).toBe(last)
+    for (const end of [msg(4, 'error', 'lead'), msg(4, 'skip', 'lead')]) {
+      const [g] = groupTurns([first, skip, err, end])
+      expect(defaultReply(orderedReplies(g)).row).toBe(first)
+      expect(g.rows).toEqual([first, skip, err, end])
     }
-    expect(groupReplies([first, msg(2, 'archive', ''), err, last]).length).toBe(4)
+    for (const end of [msg(4, 'answer', 'lead', 'b', 'other'), msg(4, 'answer', 'lead', 'later')]) {
+      expect(groupTurns([first, skip, err, end]).map((g) => g.rows)).toEqual([
+        [first, skip, err],
+        [end],
+      ])
+    }
+    const unrelated = msg(2, 'archive', '')
+    expect(groupTurns([first, unrelated, err, last]).map((g) => g.rows)).toEqual([
+      [first, err, last],
+      [unrelated],
+    ])
   })
   it('进展显示可追溯原文，接着问只进入草稿', async () => {
     const { ctx, call, open, draft, go } = mockLab()
@@ -201,6 +208,7 @@ describe('对话与进展', () => {
         : {
             request: { id: 2, body: '帮我检查', ts: 1234, batch: 'b' },
             replies: [
+              { id: 4, kind: 'answer', body: '仅在原文中展示的意见', author: 'Claude', ts: 1346 },
               { id: 3, kind: 'answer', part: 'lead', body: '待核实', author: 'GPT', ts: 1345 },
             ],
             records: [{ id: 1, category: 'risk', body: '温度未知', sources: [2], topic: 'lab' }],
@@ -213,6 +221,9 @@ describe('对话与进展', () => {
     )
     fireEvent.click(await screen.findByText('待核实'))
     expect(go).toHaveBeenCalledWith('lab', 3)
+    expect(screen.queryByText('仅在原文中展示的意见')).toBeNull()
+    fireEvent.click(screen.getByTitle('查看原文 #4'))
+    expect(go).toHaveBeenCalledWith('lab', 4)
     expect(screen.getByText('温度未知')).toBeTruthy()
     fireEvent.click(screen.getByText('接着问'))
     expect(draft).toHaveBeenCalledWith('#3 ')

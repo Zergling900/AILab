@@ -79,21 +79,22 @@ export interface Message {
     rounds?: number
     round?: number
     opinions?: number[]
+    // Older and interrupted replies may have only part of the delivery trace.
     trace?: {
-      messages: number[]
-      cards: number[]
-      tasks: number[]
+      messages?: number[]
+      cards?: number[]
+      tasks?: number[]
       receipts?: number[]
-      clipped: number[]
-      missing: string[]
+      clipped?: number[]
+      missing?: string[]
       request?: number
       memory?: {
         version: number
         through: number
         previous: number
         baseline: boolean
-        changes: number[]
-        clipped: string[]
+        changes?: number[]
+        clipped?: string[]
         profile: boolean
         memo: boolean
       }
@@ -111,6 +112,8 @@ export interface Message {
     task?: string
     chars?: number
     legacy?: boolean
+    kind?: string
+    op?: string | null
     imported?: {
       name: string
       format: string
@@ -251,6 +254,13 @@ export interface Page {
   archived?: boolean
   messages: Message[]
   more: boolean
+  hasBefore?: boolean
+  hasAfter?: boolean
+}
+export interface Questions {
+  questions: { id: number; body: string }[]
+  hasBefore: boolean
+  hasAfter: boolean
 }
 export interface Context {
   b: Boot

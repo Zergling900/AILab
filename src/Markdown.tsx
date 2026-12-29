@@ -1,9 +1,10 @@
 import { memo, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
+import { mathInput } from './math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
+import './math.css'
 import { useLab } from './api'
 
 function Link({ href, children }: { href?: string; children?: ReactNode }) {
@@ -32,16 +33,26 @@ function Link({ href, children }: { href?: string; children?: ReactNode }) {
   )
 }
 
-function Markdown({ value }: { value: string }) {
-  if (value.length > 50000) return <div className="plain">{value}</div>
+function Markdown({ value, plain = false }: { value: string; plain?: boolean }) {
+  const literal = plain || value.length > 50000
+  if (literal && !/[\\$]/.test(value)) return <div className="plain">{value}</div>
+  const math = mathInput(value, literal)
+  if (literal && !math.hasMath) return <div className="plain">{value}</div>
   return (
-    <div className="markdown">
+    <div className={literal ? 'plain with-math' : 'markdown'}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
+        remarkPlugins={[remarkGfm]}
         rehypePlugins={[
+          math.restore,
           [
             rehypeKatex,
-            { strict: false, trust: false, maxExpand: 300, maxSize: 16, throwOnError: false },
+            {
+              strict: false,
+              trust: false,
+              maxExpand: 300,
+              maxSize: 16,
+              errorColor: 'var(--danger)',
+            },
           ],
         ]}
         skipHtml
@@ -55,7 +66,7 @@ function Markdown({ value }: { value: string }) {
           ),
         }}
       >
-        {value}
+        {math.source}
       </ReactMarkdown>
     </div>
   )

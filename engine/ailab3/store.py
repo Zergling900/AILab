@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS messages(
 );
 CREATE INDEX IF NOT EXISTS bytopic ON messages(topic,id);
 CREATE INDEX IF NOT EXISTS last_request ON messages(topic,id) WHERE kind='user';
+CREATE INDEX IF NOT EXISTS imported_request ON messages(topic,id) WHERE kind='archive' AND author='我';
 CREATE INDEX IF NOT EXISTS last_guide ON messages(topic,id) WHERE kind='guide';
 CREATE INDEX IF NOT EXISTS reply_batch ON messages(topic,json_extract(meta,'$.batch'),id)
  WHERE kind IN ('answer','skip','error','notice');
@@ -106,6 +107,12 @@ CREATE TABLE IF NOT EXISTS file_versions(
 CREATE INDEX IF NOT EXISTS versions_by_path ON file_versions(topic,path,id);
 PRAGMA user_version=1;
 """
+
+QUESTION_FILTERS = (
+    "m.kind='user' AND NOT (json_extract(m.meta,'$.legacy') IS 1 "
+    "AND json_extract(m.meta,'$.kind') IS 'system')",
+    "m.kind='archive' AND m.author='我' AND json_extract(m.meta,'$.imported.format')='对话'",
+)
 
 
 class Store:
@@ -462,11 +469,26 @@ class Store:
         row = self.one("SELECT id FROM messages WHERE topic=? AND kind='guide' ORDER BY id DESC LIMIT 1", tid)
         return row["id"] if row else None
 
-    def page(self, tid, before=None, after=None, limit=40, search="", clip=4000, *, timeline=False):
+    def page(
+        self, tid, before=None, after=None, limit=None, search="", clip=4000, *, timeline=False, around=None
+    ):
         """Seek by id, including explicitly shared records. Never OFFSET over the archive."""
-        limit = max(1, min(int(limit), 80))
         if not isinstance(search, str) or len(search) > 180:
             raise ValueError("搜索词过长。")
+        if around is not None and search:
+            raise ValueError("请分别使用定位和搜索。")
+        adaptive = limit is None
+        limit = 40 if adaptive else max(1, min(int(limit), 80))
+        if around is not None or (timeline and not search):
+            with self.lock:
+                ids, flags = self._window(tid, before, after, around, limit, adaptive=adaptive)
+                # A guide is the landing page, never a visibility boundary for explicit jumps.
+                if ids and not (before or after or around):
+                    guide = self.guide(tid)
+                    if guide in ids and (ids[0] < guide or flags["hasBefore"]):
+                        ids = ids[ids.index(guide) :]
+                        flags.update(more=True, hasBefore=True, archived=True)
+                return {**self._fetch(tid, ids, after, len(ids), clip), **flags}
         scope, _ = self.scope(tid)
         direction = "ASC" if after else "DESC"
         pivot = int(after or before or 9223372036854775807)
@@ -481,29 +503,140 @@ class Store:
                 for r in literal_candidates(self, scope, search, pivot, op, direction, limit + 1)
             )
         else:
-            ids = self._simple_search(scope, search, by_id, direction, op, pivot, limit)
-        if timeline and not (before or after or search):
-            guide = self.guide(tid)
-            if guide in ids and min(ids) < guide:
-                result = self._fetch(tid, {k for k in ids if k >= guide}, after, limit, clip)
-                result.update(more=True, archived=True)
-                return result
+            where = "m.id=?" if by_id else "instr(lower(m.body),lower(?))>0" if search else "1"
+            args = [int(by_id[1])] if by_id else [search] if search else []
+            ids = self._seek(scope, pivot, bool(after), limit + 1, (where,), args)
         return self._fetch(tid, ids, after, limit, clip)
 
-    def _simple_search(self, scope, search, by_id, direction, op, pivot, limit):
+    def questions(self, tid, before=None, after=None, limit=80, *, around=None):
+        """Only read short prefixes of visible prompts. Imports stay inert archive records."""
+        with self.lock:
+            ids, flags = self._window(
+                tid, before, after, around, max(1, min(int(limit), 200)), questions=True
+            )
+            rows = []
+            if ids:
+                qs = ",".join("?" for _ in ids)
+                rows = self.all(
+                    f"SELECT id,substr(body,1,100) AS body FROM messages WHERE id IN ({qs}) ORDER BY id",
+                    *ids,
+                )
+            return {"questions": rows, **flags}
+
+    def _seek(self, scope, pivot, forward, take, filters=("1",), args=()):
+        """Keyset seek per source. Separate filters let SQLite use each partial index."""
+        op, direction = (">", "ASC") if forward else ("<", "DESC")
+        queries = [("m.id", "messages m WHERE m.topic=?", f) for f in filters]
+        queries.append(
+            ("r.mid", "refs r JOIN messages m ON m.id=r.mid WHERE r.topic=?", " OR ".join(filters))
+        )
         ids = set()
         for source in scope:
-            suffix = (
-                " AND m.id=?" if by_id else " AND instr(lower(m.body),lower(?))>0" if search else ""
-            )
-            extra = [int(by_id[1])] if by_id else [search] if search else []
-            for field, clause in [
-                ("m.id", "messages m WHERE m.topic=?"),
-                ("r.mid", "refs r JOIN messages m ON m.id=r.mid WHERE r.topic=?"),
-            ]:
-                q = f"SELECT {field} AS num FROM {clause} AND {field}{op}? {suffix} ORDER BY {field} {direction} LIMIT ?"
-                ids.update(r["num"] for r in self.all(q, source, pivot, *extra, limit + 1))
-        return ids
+            for field, clause, where in queries:
+                q = f"""SELECT {field} AS num FROM {clause}
+                        AND {field}{op}? AND ({where}) ORDER BY {field} {direction} LIMIT ?"""
+                ids.update(r["num"] for r in self.all(q, source, pivot, *args, take))
+            if len(ids) > 2 * take:
+                ids = set(sorted(ids, reverse=not forward)[:take])
+        return sorted(ids, reverse=not forward)[:take]
+
+    def _window(self, tid, before, after, around, limit, *, questions=False, adaptive=False):
+        cursors = [x for x in (before, after, around) if x is not None]
+        if len(cursors) > 1 or any(type(x) is not int or not 0 < x < 2**63 - 1 for x in cursors):
+            raise ValueError("请指定一个有效的记录编号。")
+        scope, _ = self.scope(tid)
+        filters = QUESTION_FILTERS if questions else ("1",)
+        # Split immediately before the anchor. Look one ID past each result boundary
+        # to report which way the user can continue, including on restored pages.
+        pivot = around or before or (after + 1 if after else 2**63 - 1)
+        take = (80 if adaptive else limit) + 1
+        older = self._seek(scope, pivot, False, 1 if after else take, filters)
+        newer = self._seek(scope, pivot - 1, True, 1 if before else take, filters) if cursors else []
+        if around is not None:
+            # A question index may be centred on an answer, but an invisible or
+            # missing id must never silently redirect to a neighbouring message.
+            first = self._seek(scope, pivot - 1, True, 1) if questions else newer
+            if not first or first[0] != around:
+                return [], {"more": False, "hasBefore": False, "hasAfter": False}
+            left = min(len(older), max(limit // 2, limit - len(newer)))
+            right = min(len(newer), limit - left)
+        elif after:
+            left, right = 0, min(limit, len(newer))
+        else:
+            left, right = min(limit, len(older)), 0
+        # Only default timeline pages flex. Exact bookmark sizes, search,
+        # model context and the lightweight question list stay fixed.
+        if adaptive and (0 < left < len(older) or 0 < right < len(newer)):
+            left, right = self._whole_turns(older, newer, left, right)
+        prev, following = len(older) > left, len(newer) > right
+        ids = older[:left][::-1] + newer[:right]
+        return ids, {"more": following if after else prev, "hasBefore": prev, "hasAfter": following}
+
+    def _whole_turns(self, older, newer, left, right):
+        """Prefer page breaks between turns, even if merged topics replied out of order."""
+        ids = older + newer
+        qs = ",".join("?" for _ in ids)
+        rows = self.all(
+            f"""SELECT topic,author,kind,origin,json_extract(meta,'$.batch') AS batch,
+                CASE WHEN json_extract(meta,'$.legacy') IS 1 THEN meta END AS legacy,
+                CASE WHEN kind='archive' AND json_extract(meta,'$.imported.format')='对话'
+                     THEN json_extract(meta,'$.imported') END AS source
+                FROM messages WHERE id IN ({qs}) ORDER BY id""",
+            *ids,
+        )
+        # Each cut is numbered relative to the anchor. Cuts between messages
+        # in the same batch would separate a reply from its question.
+        blocked, last, transcript = set(), {}, None
+        legacy_questions = {}
+        for i, row in enumerate(rows, start=-len(older)):
+            # Keep the same explicit link rule as groupTurns. Never infer a
+            # relationship from adjacent projects, filenames or author names.
+            topic = row["topic"]
+            if row["legacy"]:
+                meta = json.loads(row["legacy"])
+                if row["kind"] == "user" and meta.get("kind") != "system":
+                    legacy_questions[topic] = (i, row["origin"])
+                elif row["kind"] == "archive" and meta.get("kind") == "say" and not meta.get("op"):
+                    question = legacy_questions.get(topic)
+                    if question and question[1] is not None and question[1] in (meta.get("refs") or []):
+                        blocked.update(range(question[0] + 1, i + 1))
+            elif row["kind"] == "user" or (row["source"] and row["author"] == "我"):
+                legacy_questions.pop(topic, None)
+            if row["batch"]:
+                key = row["topic"], row["batch"]
+                if key in last:
+                    blocked.update(range(last[key] + 1, i + 1))
+                last[key] = i
+            if not row["source"]:
+                transcript = None
+                continue
+            # Imported transcripts carry source order instead of a batch id.
+            source = json.loads(row["source"])
+            origin = row["topic"], source.get("name"), source.get("title"), source.get("url")
+            index = source.get("index")
+            if row["author"] != "我" and transcript == (origin, index):
+                blocked.add(i)
+            transcript = (origin, index + 1) if type(index) is int else None
+
+        if -left not in blocked and right not in blocked:
+            return left, right
+        # The anchor is the first newer row. Reserve room for its full turn,
+        # even when interleaved replies push it far to one side of the centre.
+        prior = [0]
+        if left:
+            start = 0 if right else 1
+            prior = [n for n in range(start, len(older) + 1) if -n not in blocked]
+        following = [n for n in range(1, len(newer) + 1) if n not in blocked] if right else [0]
+        if not prior or not following or prior[0] + following[0] > 80:
+            return left, right  # A single oversized turn must span pages.
+
+        def boundary(cuts, wanted, cap):
+            # Prefer completing a turn. If it won't fit, leave it for the next page.
+            available = [n for n in cuts if n <= cap]
+            return next((n for n in available if n >= wanted), available[-1])
+
+        left = boundary(prior, left, 80 - following[0])
+        return left, boundary(following, right, 80 - left)
 
     def _fetch(self, tid, ids, after, limit, clip):
         if not ids:

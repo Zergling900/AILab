@@ -1,4 +1,5 @@
 import { PluginGuide } from './PluginGuide'
+import { MessageBody } from './MessageView'
 import { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
@@ -280,7 +281,7 @@ function Knowledge({ version }: { version: number }) {
                 </>
               ) : null}
             </div>
-            <p className="plain">{c.body}</p>
+            <MessageBody value={c.body} plain />
             {c.sources.map((n) => (
               <button
                 key={n}

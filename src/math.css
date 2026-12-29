@@ -1,0 +1,45 @@
+/* A long derivation scrolls inside the answer instead of widening the page.
+   Give the expression its full width so the left edge stays reachable. */
+:is(.markdown, .with-math) .katex-display {
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  max-width: 100%;
+  padding-block: 0.25em;
+  overscroll-behavior-x: contain;
+}
+:is(.markdown, .with-math) .katex-display > .katex {
+  width: max-content;
+  min-width: 100%;
+}
+/* Fractions and matrices can also be wider than a line when written inline.
+   Constrain the scroll port, never the numerator, denominator or matrix. */
+:is(.markdown, .with-math) .katex:not(.katex-display > .katex) {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+:is(.markdown, .with-math) .katex:not(.katex-display > .katex) > .katex-html {
+  display: block;
+  width: max-content;
+  white-space: nowrap;
+  /* KaTeX positions subscripts with an oversized invisible spacer. Isolate
+     that ink box so the spacer cannot create a scrollbar on a single x_i. */
+  overflow: clip;
+  padding: 0.13em 0.16em;
+}
+:is(.markdown, .with-math) .katex svg {
+  vertical-align: baseline;
+  stroke-width: 1;
+}
+:is(.markdown, .with-math) .katex-error {
+  font-family: var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message.mine .plain.with-math {
+  display: block;
+  width: fit-content;
+}

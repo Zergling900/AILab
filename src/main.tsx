@@ -27,6 +27,7 @@ import Dialog from './Dialog'
 import './style.css'
 import './flow.css'
 import './paper.css'
+import './reading.css'
 import { AppearanceHost } from './appearance'
 
 const ThemeStudio = lazy(() => import('./ThemeStudio'))
